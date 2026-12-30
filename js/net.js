@@ -2,12 +2,12 @@
    Both players have the page open. The challenger's page is the host: it runs the real match and shares the
    state about 30 times a second. The guest's page sends its inputs, predicts its own moves so they feel instant,
    and corrects itself whenever the host's state arrives. Everything travels as "presence" in the page's room. */
-const IDLIST=Object.keys(MOVES),NB=IDLIST.length,MASK=(1<<NB)-1,NEUTRAL=7<<NB|7<<NB+4,KINDLIST=Object.keys(SHOTS),VER=3,     // raise VER when both players need the same new version
+const IDLIST=Object.keys(MOVES),NB=IDLIST.length,MASK=(1<<NB)-1,NEUTRAL=7<<NB|7<<NB+4,KINDLIST=Object.keys(SHOTS),VER=4,     // raise VER when both players need the same new version
  STATES=['idle','run','atk','cast','dash','hurt','down','win'],MODES=['intro','play','ko','done'],KINDS=Object.keys(SHADOWS);
 const R2=v=>Math.round(v*100)/100,N=v=>Number.isFinite(+v)?+v:0,oneOf=(l,i,d=0)=>l[i]??l[d];
 let room=null,roomState='loading',net=null,replaying=false,card=null,lobbyKey='',dashHeld=0;
 const cleanName=s=>String(s??'').replace(/[^\p{L}\p{N} _.\-]/gu,'').trim().slice(0,12);
-const myName=()=>cleanName(O.nick)||HUNTERS[O.me].name;
+const myName=()=>cleanName(O.nick)||KITS[O.kit[0]].name;
 const myPeer=()=>room?.peers().find(p=>p.sameTab)?.peer||null;
 
 /* ---------- effects and sounds: played here, and logged so the other player sees them too ---------- */
@@ -53,7 +53,7 @@ function pack(){
 }
 function unpack(s){
   const n=net,[, ,no,st,md,ph,rd,wn,ck,sp,ca,ack,ud,ar,h,fs,ms,ss,hq,l0,log,names]=s,fresh=!F.length||no!==n.no,newR=fresh||rd!==round||(mode!=='intro'&&MODES[md]==='intro');
-  if(fresh){n.no=no;O.arenaNet=ARENAS[ar]?ar:0;hs=[HUNTERS[h[0]]?h[0]:0,HUNTERS[h[1]]?h[1]:1];n.names=[cleanName(names[0]),cleanName(names[1])];buildArena();F=[fighter(0),fighter(1)];openArena()}
+  if(fresh){n.no=no;O.arenaNet=ARENAS[ar]?ar:0;hs=[cleanLook(h[0]),cleanLook(h[1])];cast(hs);n.names=[cleanName(names[0]),cleanName(names[1])];buildArena();F=[fighter(0),fighter(1)];openArena()}
   if(newR){fx=[];nums=[];for(const f of F)f.lag=RULES.hp}
   simT=N(st);phaseT=N(ph);round=N(rd);winner=N(wn);clock=N(ck);stop=N(sp);n.carry=[N(ca[0]),N(ca[1])];n.ack=N(ack);uid=N(ud);n.hq=hq.slice(0,8).map(N);n.last0=N(l0);n.steps=0;
   fs.forEach((a,i)=>{const f=F[i];if(!f)return;const [x,y,vx,vy,dir,sti,t,fr,act,hp,pw,inv,fl,stn,co,cT,cd,done,actId,wins,id,slow,dizzy]=a;
@@ -113,7 +113,7 @@ function netSend(){
 
 /* ---------- lobby ---------- */
 function setCard(patch){card={...card,...patch};room?.presence({d:card,...(card.a==='open'?{s:null,i:null,r:null}:{})}).catch(()=>{})}
-function showInLobby(){if(!room)return;if(O.mode==='online'){const o=card||{to:null,q:0,ac:0};setCard({...o,n:myName(),h:O.me,v:VER,a:'open'})}else if(card){card=null;room.presence({d:null,s:null,i:null,r:null}).catch(()=>{})}}
+function showInLobby(){if(!room)return;if(O.mode==='online'){const o=card||{to:null,q:0,ac:0};setCard({...o,n:myName(),l:lookOf(0),v:VER,a:'open'})}else if(card){card=null;room.presence({d:null,s:null,i:null,r:null}).catch(()=>{})}}
 function challenge(peer){setCard({to:peer,q:1+Math.floor(Math.random()*1e9),ac:0});lobby(true)}
 function accept(p){setCard({to:p.peer,q:p.presence.d.q,ac:1});lobby(true)}
 function lobby(force){
@@ -134,9 +134,9 @@ function lobby(force){
     if(one||!inviteBusy)b.textContent=t;b.disabled=busy;
   }
   const box=$('people'),el=(t,c,s)=>{const e=document.createElement(t);if(c)e.className=c;if(s)e.textContent=s;return e};box.replaceChildren();
-  $('lobbyMsg').textContent=roomState==='loading'?'Connecting…':P2P&&room&&!others.length?room.status()||'Press Invite a friend and send them the link. They need no account. You connect directly, so you can see each other’s internet address.':roomState==='off'?'Online play is not available here. Open the game on claude.ai while signed in, using an invite.':others.length?P2P?one.presence.d.v!==VER?'One of you has an older version of the game. Both refresh the page, then invite again.':asking(one)?'Your friend is ready to fight.':card?.to?'Challenge sent. Waiting for them to accept.':'Your friend is here. Pick your hunter, then challenge them.':'Here now':'Your friend is not here yet. Invite them with Share on this page, then send them the link. They show up here when they open it.';
+  $('lobbyMsg').textContent=roomState==='loading'?'Connecting…':P2P&&room&&!others.length?room.status()||'Press Invite a friend and send them the link. They need no account. You connect directly, so you can see each other’s internet address.':roomState==='off'?'Online play is not available here. Open the game on claude.ai while signed in, using an invite.':others.length?P2P?one.presence.d.v!==VER?'One of you has an older version of the game. Both refresh the page, then invite again.':asking(one)?'Your friend is ready to fight.':card?.to?'Challenge sent. Waiting for them to accept.':'Your friend is here. Pick your character, then challenge them.':'Here now':'Your friend is not here yet. Invite them with Share on this page, then send them the link. They show up here when they open it.';
   for(const p of others){
-    const d=p.presence.d,row=el('div','row'),h=HUNTERS[d.h]||HUNTERS[0],c=mk(26,26);face(c,h);
+    const d=p.presence.d,row=el('div','row'),h=KITS[cleanLook(d.l)[0]],c=mk(26,26);face(c,cleanLook(d.l));
     if(asking(p))row.classList.add('asks');const asks=asking(p),busy=d.a!=='open'||d.v!==VER,sent=card?.to===p.peer,name=(cleanName(d.n)||h.name)+(p.isMe?' (your other tab)':'');
     const t=el('span','',name);t.append(el('small','',asks?'challenges you!':sent?'waiting for an answer':d.v!==VER?'needs to refresh the page':busy?'in a duel':'ready'));
     const b=el('button',asks?'yes':'',asks?'Accept':sent?'Cancel':'Challenge');b.disabled=busy;b.id='duel-'+p.peer;b.setAttribute('aria-label',b.textContent+' '+name);
@@ -144,8 +144,8 @@ function lobby(force){
   }
 }
 function startNet(p,guest){
-  const d=p.presence.d,f=cleanName(d.n)||(HUNTERS[d.h]||HUNTERS[0]).name;
-  net={peer:p.peer,mine:myPeer(),q:card.q,guest,me:guest?1:0,friend:f,theirH:HUNTERS[d.h]?d.h:1,names:guest?['','']:[myName(),f],seq:0,no:0,eid:0,log:[],carry:[0,0],ack:0,maxG:0,g:0,hist:[],in:[],hq:[],last0:NEUTRAL,last1:NEUTRAL,steps:0,heard:performance.now(),again:false};
+  const d=p.presence.d,f=cleanName(d.n)||KITS[cleanLook(d.l)[0]].name;
+  net={peer:p.peer,mine:myPeer(),q:card.q,guest,me:guest?1:0,friend:f,theirLook:cleanLook(d.l),names:guest?['','']:[myName(),f],seq:0,no:0,eid:0,log:[],carry:[0,0],ack:0,maxG:0,g:0,hist:[],in:[],hq:[],last0:NEUTRAL,last1:NEUTRAL,steps:0,heard:performance.now(),again:false};
   setCard({a:'duel'});
   if(guest){F=[];mode='link';$('menu').hidden=true;document.body.classList.add('run');shout('Get ready','Joining '+f,600)}else match();
 }

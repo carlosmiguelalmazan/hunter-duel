@@ -1,11 +1,13 @@
 """Skill effects as sprite sheets: 96x96 per frame, so you can swap in PNG sheets from a VFX pack.
-Needs: pip install numpy pillow"""
+Needs: pip install numpy pillow
+The hunters' own effects are drawn in four mint shades; the game repaints them in the power colour a player picks.
+Run pack_art.py afterwards."""
 import numpy as np, os
 from PIL import Image
 OUT=os.path.join(os.path.dirname(os.path.abspath(__file__)),'..','sprites'); N=96
 Y,X=np.mgrid[0:N,0:N].astype(float); X-=47.5; Y-=47.5
 C=lambda h:np.array([int(h[i:i+2],16) for i in(1,3,5)]+[255],np.uint8)
-MINT=[C(c) for c in('#ffffff','#c9fff0','#5fe3cb','#2a8f96')]; RED=[C(c) for c in('#fff6d8','#ffd070','#f0683c','#9c2740')]; LILA=[C(c) for c in('#f3e6ff','#c79bff','#7c4fd0','#3a2272')]; GOLD=[C(c) for c in('#ffffff','#fff0a8','#ffc53a','#c9732a')]
+MINT=[C(c) for c in('#ffffff','#c9fff0','#5fe3cb','#2a8f96')]; LILA=[C(c) for c in('#f3e6ff','#c79bff','#7c4fd0','#3a2272')]; GOLD=[C(c) for c in('#ffffff','#fff0a8','#ffc53a','#c9732a')]
 rng=np.random.default_rng(7); NOISE=rng.random((N,N)); BAY=np.tile(np.array([[0,8,2,10],[12,4,14,6],[3,11,1,9],[15,7,13,5]])/16,(24,24))
 def paint(v,pal):               # v: 0..1 brightness -> 4 colours
     o=np.zeros((N,N,4),np.uint8); v=v+(BAY-.5)*.1
@@ -18,14 +20,13 @@ def crescent(d,prog,r0,w,span,fade,rev=False):
     head=span*(prog*2-1); t=(rel+span)/(head+span+1e-6); inside=(rel>-span)&(rel<head)
     th=w*np.clip(t,0,1)**.8*np.clip((head-rel)*6,0,1); e=np.clip(1-np.abs(r-(r0-th*.35))/(th+.01),0,1)
     return np.where(inside,(e**.6)*(.35+.65*np.clip(t,0,1))*fade,0)
-SETS={'ash':MINT,'vesper':LILA,'cinder':RED,'sol':GOLD}      # one colour set per hunter
 # rows 0-7: swing left to right, rows 8-15: the return swing
-for k,pal in SETS.items(): sheet('fx_slash_'+k,[[paint(crescent(d%8,p,36,w,1.75,f,d>7),pal) for p,w,f in((.3,8,1),(.65,13,1),(1,14,1),(1,10,.8),(1,6,.6),(1,3,.45))] for d in range(16)])
+pal=MINT; sheet('fx_slash',[[paint(crescent(d%8,p,36,w,1.75,f,d>7),pal) for p,w,f in((.3,8,1),(.65,13,1),(1,14,1),(1,10,.8),(1,6,.6),(1,3,.45))] for d in range(16)])
 def wave(d,i,pal):
     a=np.pi/4*d; u=np.array([np.sin(a),np.cos(a)*.78]); u/=np.hypot(*u); f=X*u[0]+Y*u[1]; s=X*-u[1]+Y*u[0]
     arc=f-(12-(s/22)**2*18); th=9-np.abs(s)*.3+i%2; v=np.where((arc<0)&(arc>-th)&(np.abs(s)<26),1-(-arc)/th*.75,0)
     tail=np.where((f<4)&(f>-26-i*3)&(np.abs(s)<18)&(NOISE*1.0>.80)&(np.sin(s*1.3+i)>0),.45,0); return paint(np.maximum(v,tail),pal)
-for k,pal in SETS.items(): sheet('fx_wave_'+k,[[wave(d,i,pal) for i in range(3)] for d in range(8)])
+sheet('fx_wave',[[wave(d,i,pal) for i in range(3)] for d in range(8)])
 def nova(i,n,pal,spikes):
     p=(i+1)/n; r=np.hypot(X,Y/.62); a=np.arctan2(Y/.62,X); R=46*p**.6; w=11*(1-p)+2
     v=np.clip(1-np.abs(r-R)/w,0,1)*(1.15-p*.6)
@@ -33,7 +34,7 @@ def nova(i,n,pal,spikes):
         ray=np.abs(np.sin(a*spikes/2+.4))<.10+.05*(1-p); v=np.maximum(v,np.where(ray&(r<R)&(r>R*.25),.8-p*.5,0))
     if i<3: v=np.maximum(v,np.clip(1.2-r/(16-i*3),0,1))
     return paint(np.where(NOISE<p*p*.75,0,v),pal)
-for k,pal in SETS.items(): sheet('fx_nova_'+k,[[nova(i,8,pal,9) for i in range(8)]])
+sheet('fx_nova',[[nova(i,8,pal,9) for i in range(8)]])
 def hit(i):
     r=np.hypot(X,Y); a=np.arctan2(Y,X); R=[14,24,28,30,30][i]; star=R*np.abs(np.cos(a*2.5+.5))**6+R*.18; inner=[0,0,8,17,24][i]
     return paint(np.where((r<star)&(r>=inner),1.1-r/(R+2)*.8,0),GOLD)
@@ -54,8 +55,8 @@ def bolt(i):
     r=np.hypot(X,Y); a=np.arctan2(Y,X); return paint(np.clip(1.25-r/(9+1.6*np.sin(a*5+i*1.6)),0,1),LILA)
 sheet('fx_bolt',[[bolt(i) for i in range(4)]])
 
-# ---------- LUMI, THE ICE MAGE ----------
-ICE=[C(c) for c in('#ffffff','#bff0ff','#5ab4ff','#2a56b8')]
+# ---------- MAGE ----------
+ICE=MINT
 def spin(d):
     a=np.pi/4*d; u=np.array([np.sin(a),np.cos(a)*.78]); u/=np.hypot(*u); return X*u[0]+Y*u[1],X*-u[1]+Y*u[0]
 def shard(d,i):                 # pointed icicle with a cold trail
@@ -90,7 +91,6 @@ rng4=np.random.default_rng(11).random((12,2)); sheet('fx_blink',[[blink(i) for i
 def crystal(i):                 # snowflake on the floor when the blizzard starts
     p=(i+1)/9; r=np.hypot(X,Y/.7); a=np.arctan2(Y/.7,X); v=flake(r,a,46*min(1,p*1.7)**.6,3.4,p*.5); return paint(np.where(NOISE<max(0,p-.55)*2,0,v),ICE)
 sheet('fx_flake',[[crystal(i) for i in range(9)]])
-sheet('fx_nova_lumi',[[nova(i,8,ICE,6) for i in range(8)]])
 
 # ---------- STUN (every hunter) ----------
 def shock(i):                   # burst of short lightning around a bright core
@@ -107,3 +107,18 @@ def block(i):                   # ice around a frozen rival; last frames shatter
         c=X-x*(1+p*1.6); e=np.abs(c)/w+np.maximum(0,np.abs(Y-y+p*p*-10)-h*.55)/(h*.5); u=np.where(e<1,np.where(e>.82,.95,.42 if k%2 else .34),0); u=np.where((e<.8)&(np.abs(c+Y*.35+4)<1.6),.85,u); v=np.maximum(v,u)
     o=paint(np.where(NOISE<p*1.1,0,v),ICE); o[...,3]=np.where(o[...,3]>0,np.where(v>.7,235,120),0); return o
 sheet('fx_block',[[block(i) for i in range(5)]])
+
+# ---------- ARCHER ----------
+def arrow(d,i):
+    f,s=spin(d); v=np.where((np.abs(s)<1.3)&(f>-17)&(f<14),.66,0); v=np.maximum(v,np.where((f>=11)&(f<21)&(np.abs(s)<(21-f)*.42),1,0))
+    v=np.maximum(v,np.where((f>-21)&(f<-10)&(np.abs(np.abs(s)-(-9-f)*.35-.6)<1.5),.45,0)); return paint(np.maximum(v,np.where((f<-19)&(f>-34-i*4)&(np.abs(s)<2.5)&(NOISE>.7),.3,0)),MINT)
+sheet('fx_arrow',[[arrow(d,i) for i in range(2)] for d in range(8)])
+def dragon(d,i):                # huge burning arrow with two twisting tails
+    f,s=spin(d); v=np.where((f>4)&(f<34)&(np.abs(s)<(34-f)*.5),1.1-np.abs(s)/((34-f)*.5+.1)*.6,0)
+    for q in(1,-1): c=np.sin(f*.17+i*2.1)*q*9*np.clip((14-f)/26,0,1); w=np.clip((f+44)/9,0,5.5); v=np.maximum(v,np.where((f<14)&(f>-44)&(np.abs(s-c)<w),.95-np.abs(s-c)/(w+.1)*.55-np.clip(-f/90,0,.4),0))
+    v=np.maximum(v,np.where((f>-6)&(f<16)&(np.abs(np.abs(s)-(16-f)*.75)<2.4),.7,0)); return paint(np.maximum(v,np.where((f<0)&(np.abs(s)<15)&(f>-46)&(NOISE>.93),.6,0)),MINT)
+sheet('fx_dragon',[[dragon(d,i) for i in range(3)] for d in range(8)])
+def trap(i):                    # jaws on the floor: closed while it arms, then glowing
+    r=np.hypot(X,Y/.6); a=np.arctan2(Y/.6,X); R=9 if i==0 else 17; v=np.clip(1-np.abs(r-R)/2.6,0,1)*.62; t=np.abs((a*10/(2*np.pi))%1-.5)*2
+    v=np.maximum(v,np.where((r<R)&(r>R-7*(1-t)),.8,0)); return paint(np.maximum(v,np.clip(.35+.3*(i%2)-r/22,0,1)*(1.4 if i else 0)),MINT)
+sheet('fx_trap',[[trap(i) for i in range(3)]])

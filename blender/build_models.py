@@ -1,11 +1,13 @@
 """Builds the 3D models, animations and pixel sprites.
 Run:  python build_models.py      (needs: pip install bpy pillow, Python 3.13)
-      python build_models.py lumi   builds only the models you name
+      python build_models.py sword0 archer2   builds only the models you name
+The hunters (sword0-3, mage0-3, archer0-3) are saved as zone maps instead of colours: red = which part, green = shade.
+The game paints them, so players can choose their own colours. Afterwards run pack_art.py to put them in js/art.js.
 Output: blender/<name>.blend  and  sprites/<name>.png
 Sprite sheets: 5 columns = directions (S, SE, E, NE, N); each row = one animation frame.
 Note: this overwrites the .blend files, so save hand edits under another name."""
 import bpy, math, os, json, sys
-from PIL import Image
+from PIL import Image, PngImagePlugin
 HERE=os.path.dirname(os.path.abspath(__file__)); OUT=os.path.join(HERE,'..','sprites'); TMP=os.path.join(bpy.app.tempdir or '/tmp','f.png')
 PX=20            # pixels kada 1 unit sa Blender
 PITCH=math.radians(38)
@@ -19,7 +21,7 @@ def lin(c): c/=255; return c/12.92 if c<=.04045 else ((c+.055)/1.055)**2.4
 class Model:
     def __init__(s,name,size):
         bpy.ops.wm.read_factory_settings(use_empty=True)
-        s.name,s.size=name,size; s.sc=bpy.context.scene; s.mats={}; s.glow=set(); s.j={}; s.anims={}; s.f=1
+        s.name,s.size=name,size; s.sc=bpy.context.scene; s.mats={}; s.glow=set(); s.j={}; s.anims={}; s.f=1; s.zones=None
         s.turn=s.joint('turntable',None,(0,0,0))
     def mat(s,h,glow=False):
         if h in s.mats: return s.mats[h]
@@ -54,12 +56,12 @@ class Model:
         for p in poses:
             for k,o in s.j.items():
                 if k=='turntable': continue
-                o.rotation_euler=[R(a) for a in p.get(k,(0,0,0))]
+                o.rotation_euler=[R(a) for a in p.get(k,p.get('scarf',p.get('cape',(0,0,0))) if k=='tail' else (0,0,0))]
                 l=s.base[k]; o.location=(l[0],l[1]+p.get(k+'.y',0),l[2]+p.get(k+'.z',0))
                 o.keyframe_insert('rotation_euler',frame=s.f); o.keyframe_insert('location',frame=s.f)
             s.f+=1
     def ready(s): s.base={k:tuple(o.location) for k,o in s.j.items()}
-    def render(s,dirs=5,swaps={}):
+    def render(s,dirs=5):
         if ONLY and s.name not in ONLY: return
         sc=s.sc; aim=.8*s.size/64
         cam=bpy.data.cameras.new('cam'); co=bpy.data.objects.new('cam',cam); sc.collection.objects.link(co); cam.type='ORTHO'; cam.ortho_scale=s.size/PX
@@ -70,6 +72,7 @@ class Model:
         sc.render.engine='CYCLES'; sc.cycles.samples=24; sc.cycles.use_denoising=False; sc.cycles.max_bounces=2
         sc.render.film_transparent=True; sc.render.resolution_x=sc.render.resolution_y=s.size; sc.view_settings.view_transform='Standard'
         sc.render.image_settings.color_mode='RGBA'; sc.render.filepath=TMP; sc.frame_end=max(1,s.f-1)
+        if s.zones is not None: s.zonemap(dirs); return
         ramps=[]
         for h in s.mats:
             c=hexrgb(h)
@@ -97,19 +100,50 @@ class Model:
                         if 0<=X<s.size and 0<=Y<s.size and (X,Y) not in S: q[X,Y]=(*OUTLINE,255)
                 sheet.paste(o,(d*s.size,(f-1)*s.size))
         s.turn.rotation_euler=(0,0,0); sheet.save(os.path.join(OUT,s.name+'.png'))
-        for suffix,m in swaps.items():      # palette swap: same model, other colours
-            t={}
-            for (sh,h),i in zip(ramps,range(len(ramps))):
-                if h in m:
-                    k=[r for r in ramps if r[1]==h].index((sh,h)); c=hexrgb(m[h]); kk=(1,) if h in s.glow else (.42,.68,1,1.25)
-                    t[sh]=tuple(min(255,int(v*kk[k]+(0 if kk[k]>=1 else (1-kk[k])*u)+(0 if kk[k]<=1 else 18))) for v,u in zip(c,(34,18,58)))
-            z=sheet.copy(); z.putdata([(*t.get(p[:3],p[:3]),p[3]) for p in sheet.getdata()]); z.save(os.path.join(OUT,s.name+suffix+'.png'))
+        s.save(sheet)
+    def save(s,sheet):
+        aim=.8*s.size/64
         bpy.ops.wm.save_as_mainfile(filepath=os.path.join(HERE,s.name+'.blend'),compress=True)
         for b in (os.path.join(HERE,s.name+'.blend1'),):
             if os.path.exists(b): os.remove(b)
         META[s.name]={'size':s.size,'foot':round(s.size/2+aim*math.cos(PITCH)*PX),'anims':{k:[v[0]-1,v[1]] for k,v in s.anims.items()}}
         print('ok',s.name,sheet.size)
-META=json.load(open(os.path.join(OUT,'meta.json'))) if ONLY else {}
+    def zonemap(s,dirs):
+        '''two passes: grey clay for the shading, flat numbers for which part each pixel belongs to'''
+        sc=s.sc; ids=list(s.zones)+[h for h in s.mats if h not in s.zones]; n=s.f-1; links={}
+        for h,m in s.mats.items():
+            t=m.node_tree; o=[x for x in t.nodes if x.type=='OUTPUT_MATERIAL'][0]; own=o.inputs['Surface'].links[0].from_socket
+            clay=t.nodes.new('ShaderNodeBsdfDiffuse'); clay.inputs['Color'].default_value=(*[lin(153)]*3,1); flat=t.nodes.new('ShaderNodeEmission'); flat.inputs['Color'].default_value=(lin(ids.index(h)*16+15),0,0,1); links[h]=(t,o,own,clay,flat)
+        def frames(which,mult):
+            for t,o,own,clay,flat in links.values(): t.links.new((clay if which=='clay' else flat).outputs[0],o.inputs['Surface'])
+            sc.cycles.samples=20 if which=='clay' else 1; sc.cycles.pixel_filter_type='BOX' if which=='flat' else 'BLACKMAN_HARRIS'; sc.cycles.filter_width=1.5 if which=='clay' else .01; sc.render.resolution_percentage=100*mult; out=[]
+            for f in range(1,n+1):
+                sc.frame_set(f)
+                for d in range(dirs): s.turn.rotation_euler=(0,0,R(45*d)); bpy.ops.render.render(write_still=True); out.append(Image.open(TMP).convert('RGBA').copy())
+            return out
+        A=frames('clay',1); B=frames('flat',3); z=s.size; sheet=Image.new('RGBA',(z*dirs,z*n))
+        for i,(a,b) in enumerate(zip(A,B)):
+            a,b=a.load(),b.load(); o=Image.new('RGBA',(z,z)); q=o.load(); S=set()
+            for y in range(z):
+                for x in range(z):
+                    if a[x,y][3]<118: continue
+                    v={}
+                    for j in range(3):
+                        for k in range(3):
+                            c=b[x*3+k,y*3+j]
+                            if c[3]>127: v[(c[0]+1)//16-1 if (c[0]+1)%16<8 else (c[0]+1)//16]=v.get((c[0]+1)//16-1 if (c[0]+1)%16<8 else (c[0]+1)//16,0)+(1.6 if ids[max(0,min(len(ids)-1,(c[0]+1)//16-1 if (c[0]+1)%16<8 else (c[0]+1)//16))] in s.glow else 1)
+                    if not v: continue
+                    k=max(v,key=v.get); l=a[x,y][1]/153; sh=2 if ids[k] in s.glow else 0 if l<.55 else 1 if l<.84 else 2 if l<1.1 else 3
+                    q[x,y]=(k*16,sh*64,0,255); S.add((x,y))
+            for x,y in S:
+                for dx,dy in ((1,0),(-1,0),(0,1),(0,-1)):
+                    X,Y=x+dx,y+dy
+                    if 0<=X<z and 0<=Y<z and (X,Y) not in S: q[X,Y]=(240,0,0,255)
+            sheet.paste(o,(i%dirs*z,i//dirs*z))
+        s.turn.rotation_euler=(0,0,0); info=PngImagePlugin.PngInfo(); info.add_text('zones',json.dumps(ids)); sheet.save(os.path.join(OUT,s.name+'.png'),optimize=True,pnginfo=info)
+        for t,o,own,clay,flat in links.values(): t.links.new(own,o.inputs['Surface']); t.nodes.remove(clay); t.nodes.remove(flat)
+        sc.render.resolution_percentage=100; s.save(sheet); del META[s.name]
+MF=os.path.join(OUT,'meta.json'); META={}
 
 def walk(n,leg=34,arm=26,bob=.06,extra=None):
     out=[]
@@ -119,22 +153,62 @@ def walk(n,leg=34,arm=26,bob=.06,extra=None):
         out.append(p)
     return out
 
-# ---------- HUNTER ----------
-def hunter(name,H,COAT,TRIM,RED,GL):      # hair, coat, coat trim, scarf, blade glow
-    m=Model(name,64); SKIN='#e3a982'
-    m.joint('body','turntable',(0,0,.62)); m.joint('head','body',(0,0,.62)); m.joint('armR','body',(-.34,0,.48)); m.joint('armL','body',(.34,0,.48))
+# ---------- HUNTERS ----------
+H,SKIN,WEAR,TRIM,ACC,GL='#e9e2d6','#e3a982','#39405c','#5b6488','#d8324a','#8ff7e0'      # colours in the .blend files; the game repaints these six zones
+ZONES=(H,SKIN,WEAR,TRIM,ACC,GL); DARK='#241a33'; GOLD='#c9a45a'
+def want(name): return not ONLY or name in ONLY
+def head(m,look):
+    """hair or headgear; long pieces hang from the 'tail' joint so they swing"""
+    P=m.part; P('ball','head',SKIN,(0,-.02,.24),(.33,.31,.32))
+    for x in(-.13,.13): P('box','head',DARK,(x,-.32,.2),(.05,.03,.085))
+    def cone(x,y,z,rx,ry,r=.13,l=.17,c=H,j='head'): P('cone',j,c,(x,y,z),(r,r,l),(rx,ry,0))
+    def bangs():
+        for x,ry in((-.21,-26),(.01,6),(.22,28)): P('cone','head',H,(x,-.26,.45),(.13,.1,.14),(160,ry,0))
+    def cap(): P('ball','head',H,(0,.07,.32),(.385,.35,.33))
+    if look=='spiky':
+        P('ball','head',H,(0,.06,.33),(.38,.35,.32))
+        for q in((-.2,-.24,.46,60,-25),(.02,-.29,.48,62,8),(.22,-.22,.46,60,28),(-.33,.05,.3,170,-20),(.33,.05,.3,170,20),(0,.3,.62,-35,0),(-.18,.25,.55,-50,-30),(.2,.22,.58,-45,30),(0,.36,.25,-150,0)): cone(*q)
+    elif look=='long':
+        cap(); bangs()
+        for x in(-.34,.34): P('cone','head',H,(x,-.02,.02),(.1,.15,.3),(180,0,0))
+        P('ball','tail',H,(0,.06,-.16),(.33,.15,.36)); P('cone','tail',H,(0,.08,-.5),(.27,.12,.28),(180,0,0))
+    elif look=='ponytail':
+        cap(); bangs(); P('ring','tail',ACC,(0,.1,.2),(.1,.1,.18),(60,0,0)); P('ball','tail',H,(0,.22,.13),(.15,.17,.17)); P('cone','tail',H,(0,.27,-.2),(.15,.13,.38),(190,0,0))
+        for x in(-.35,.35): P('cone','head',H,(x,-.08,.12),(.07,.09,.17),(180,0,0))
+    elif look=='twin':
+        cap(); bangs(); 
+        for x in(-1,1): P('ring','head',ACC,(x*.38,.1,.42),(.1,.1,.16),(0,62*x,0)); P('ball','head',H,(x*.47,.1,.32),(.14,.15,.18)); P('cone','head',H,(x*.52,.12,-.02),(.14,.14,.38),(180,-8*x,0))
+    elif look=='hood':
+        P('ball','head',ACC,(0,.09,.29),(.42,.38,.4)); P('cone','head',ACC,(0,.36,.55),(.2,.2,.24),(-52,0,0)); P('ball','head',DARK,(0,-.05,.25),(.34,.3,.31)); P('ball','head',SKIN,(0,-.09,.21),(.3,.27,.27)); P('ring','body',ACC,(0,.02,.6),(.29,.27,.4))
+        for x,ry in((-.15,-20),(.12,18)): P('cone','head',H,(x,-.32,.4),(.13,.08,.12),(165,ry,0))
+    elif look=='circlet':
+        cap(); bangs(); P('tube','head',GOLD,(0,.0,.4),(.385,.36,.035),(-8,0,0)); P('box','head',GL,(0,-.38,.46),(.05,.03,.06),(0,45,0),glow=True)
+        for x in(-.35,.35): P('cone','head',H,(x,.02,.14),(.09,.15,.2),(180,0,0))
+        cone(0,.34,.16,190,0,.24,.24)
+    elif look=='witch':
+        P('ball','head',H,(0,.13,.32),(.39,.33,.33)); P('cone','tail',H,(0,.02,-.22),(.28,.12,.46),(188,0,0)); bangs()
+        for x in(-.34,.34): P('cone','head',H,(x,.15,.1),(.09,.13,.2),(180,0,0))
+        P('tube','hat',ACC,(0,0,.06),(.5,.44,.04),(-20,0,0)); P('ring','hat','#eef6ff',(0,.03,.13),(.31,.29,.32),(-20,0,0)); P('cone','hat',ACC,(0,.12,.3),(.33,.31,.27),(-24,0,0)); P('cone','hat',ACC,(.03,.3,.5),(.15,.15,.24),(-70,10,0)); P('ball','hat',GL,(.07,.52,.55),(.08,.08,.08),glow=True); P('box','hat',GOLD,(0,-.27,.27),(.07,.03,.07),(-20,45,0))
+    elif look=='feather':
+        cap(); bangs(); cone(0,.34,.12,190,0,.24,.22)
+        for x in(-.35,.35): P('cone','head',H,(x,-.02,.12),(.08,.12,.18),(180,0,0))
+        P('ball','hat',ACC,(0,.02,.1),(.37,.38,.17),(-10,0,0)); P('cone','hat',ACC,(0,-.36,.05),(.26,.05,.3),(80,0,0)); P('cone','hat','#eef6ff',(.33,.2,.3),(.09,.04,.34),(-50,18,0)); P('ring','hat',GOLD,(0,.02,.05),(.35,.36,.18),(-10,0,0))
+def base(name):
+    m=Model(name,64); m.zones=ZONES; return m
+def tails(m): m.joint('tail','head',(0,.3,.34)); m.joint('hat','head',(0,.13,.47))
+def sword(name,look):
+    if not want(name): return
+    m=base(name); COAT,RED=WEAR,ACC
+    m.joint('body','turntable',(0,0,.62)); m.joint('head','body',(0,0,.62)); m.joint('armR','body',(-.34,0,.48)); m.joint('armL','body',(.34,0,.48)); tails(m)
     m.joint('legR','turntable',(-.15,0,.62)); m.joint('legL','turntable',(.15,0,.62)); m.joint('sword','armR',(0,-.02,-.46)); m.joint('scarf','body',(0,.2,.56)); m.joint('coat','body',(0,.06,.02))
-    P=m.part
-    P('box','body',COAT,(0,0,.26),(.29,.2,.32)); P('box','body','#c9a45a',(0,-.02,.02),(.3,.21,.05)); P('box','body',TRIM,(0,-.17,.32),(.07,.05,.25))
+    P=m.part; head(m,look)
+    P('box','body',COAT,(0,0,.26),(.29,.2,.32)); P('box','body',GOLD,(0,-.02,.02),(.3,.21,.05)); P('box','body',TRIM,(0,-.17,.32),(.07,.05,.25))
     for x in(-.17,.17): P('box','coat',COAT,(x,.1,-.22),(.15,.06,.27),(10,0,0))
-    P('ball','head',SKIN,(0,-.02,.24),(.33,.31,.32)); P('ball','head',H,(0,.06,.33),(.38,.35,.32))
-    for x,y,z,rx,ry in((-.2,-.24,.46,60,-25),(.02,-.29,.48,62,8),(.22,-.22,.46,60,28),(-.33,.05,.3,170,-20),(.33,.05,.3,170,20),(0,.3,.62,-35,0),(-.18,.25,.55,-50,-30),(.2,.22,.58,-45,30),(0,.36,.25,-150,0)): P('cone','head',H,(x,y,z),(.13,.13,.17),(rx,ry,0))
-    for x in(-.13,.13): P('box','head','#241a33',(x,-.32,.2),(.05,.03,.085))
-    P('ring','body',RED,(0,-.01,.58),(.25,.24,.4)); 
+    if look!='hood': P('ring','body',RED,(0,-.01,.58),(.25,.24,.4))
     P('box','scarf',RED,(.08,.14,-.12),(.09,.05,.2),(35,0,8)); P('box','scarf',RED,(-.06,.3,-.24),(.08,.045,.22),(55,0,-8))
-    for s,x in(('armR',0),('armL',0)): P('tube',s,COAT,(0,0,-.18),(.115,.115,.2)); P('ball',s,TRIM,(0,0,0),(.15,.15,.14)); P('ball',s,'#241a33',(0,0,-.44),(.11,.11,.11))
+    for s in('armR','armL'): P('tube',s,COAT,(0,0,-.18),(.115,.115,.2)); P('ball',s,TRIM,(0,0,0),(.15,.15,.14)); P('ball',s,DARK,(0,0,-.44),(.11,.11,.11))
     for s in('legR','legL'): P('tube',s,'#2b2a3d',(0,0,-.24),(.12,.12,.25)); P('box',s,'#7a4a3a',(0,-.05,-.53),(.12,.18,.09))
-    P('box','sword','#c9a45a',(0,0,-.1),(.16,.05,.04)); P('box','sword','#dfe8f2',(0,0,-.58),(.075,.03,.46)); P('box','sword',GL,(0,-.035,-.56),(.03,.02,.42),glow=True); P('cone','sword','#dfe8f2',(0,0,-1.1),(.08,.035,.09),(180,0,0))
+    P('box','sword',GOLD,(0,0,-.1),(.16,.05,.04)); P('box','sword','#dfe8f2',(0,0,-.58),(.075,.03,.46)); P('box','sword',GL,(0,-.035,-.56),(.03,.02,.42),glow=True); P('cone','sword','#dfe8f2',(0,0,-1.1),(.08,.035,.09),(180,0,0))
     m.ready(); rest={'sword':(-62,0,-12)}
     m.anim('idle',[{**rest,'armR':(8,-10,0),'armL':(6,10,0),'scarf':(0,0,0)},{**rest,'armR':(4,-12,0),'armL':(2,12,0),'body.z':-.035,'scarf':(12,0,0)}])
     m.anim('run',walk(6,42,30,.09,{'body':lambda a,i:(-14,0,8*a),'sword':(-20,0,0),'armR':lambda a,i:(38+14*a,-18,0),'scarf':lambda a,i:(30+12*a,0,8*a),'coat':(26,0,0),'head':(8,0,0)}))
@@ -156,27 +230,18 @@ def hunter(name,H,COAT,TRIM,RED,GL):      # hair, coat, coat trim, scarf, blade 
     m.anim('hurt',[{'body':(26,0,-10),'body.z':-.05,'head':(22,0,12),'armR':(-50,-50,0),'armL':(-60,55,0),'sword':(-40,0,0),'legR':(-26,0,0),'legL':(14,0,0),'scarf':(-20,0,0),'coat':(-24,0,0)}])
     m.anim('win',[{**rest,'armR':(-172,-10,0),'sword':(0,0,0),'armL':(-14,34,0),'body':(4,0,0),'head':(10,0,0),'scarf':(20,0,0)},{**rest,'armR':(-176,-6,0),'sword':(0,0,0),'armL':(-10,38,0),'body':(6,0,0),'body.z':.05,'head':(12,0,0),'scarf':(45,0,10),'coat':(16,0,0)}])
     m.render()
-hunter('ash','#e9e2d6','#39405c','#5b6488','#d8324a','#8ff7e0')
-hunter('vesper','#54427a','#6d2f63','#93508a','#a87bff','#d9b8ff')
-hunter('cinder','#e8622e','#4d3436','#7a5450','#ffc04a','#ffb06a')
-hunter('sol','#f5cf5e','#cfd0e2','#9da3c4','#2f9c74','#ffe98f')
+for i,l in enumerate(('spiky','long','ponytail','hood')): sword(f'sword{i}',l)
 
-# ---------- MAGE HUNTER ----------
-# Same animation rows as the sword hunters, so the game can treat both alike.
-def wizard(name,H,ROBE,TRIM,HAT,ICE,swaps={}):          # hair, robe, trim, hat, ice glow
-    m=Model(name,64); SKIN='#efbd98'; P=m.part; GOLD='#e0b45a'
-    m.joint('body','turntable',(0,0,.62)); m.joint('head','body',(0,0,.6)); m.joint('armR','body',(-.31,0,.46)); m.joint('armL','body',(.31,0,.46))
-    m.joint('legR','turntable',(-.13,0,.5)); m.joint('legL','turntable',(.13,0,.5)); m.joint('staff','armR',(0,-.03,-.42)); m.joint('cape','body',(0,.17,.5)); m.joint('skirt','body',(0,0,.06)); m.joint('hat','head',(0,.13,.47))
+# Same animation rows as the sword hunters, so the game can treat all three alike.
+def mage(name,look):
+    if not want(name): return
+    m=base(name); P=m.part; ROBE,HAT,ICE,PALE=WEAR,ACC,GL,'#eef6ff'
+    m.joint('body','turntable',(0,0,.62)); m.joint('head','body',(0,0,.6)); m.joint('armR','body',(-.31,0,.46)); m.joint('armL','body',(.31,0,.46)); tails(m)
+    m.joint('legR','turntable',(-.13,0,.5)); m.joint('legL','turntable',(.13,0,.5)); m.joint('staff','armR',(0,-.03,-.42)); m.joint('cape','body',(0,.17,.5)); m.joint('skirt','body',(0,0,.06)); head(m,look)
     P('box','body',ROBE,(0,0,.27),(.26,.19,.29)); P('box','body',HAT,(0,-.17,.3),(.05,.05,.25)); P('box','body',GOLD,(0,-.01,.05),(.28,.21,.045))
-    P('cone','skirt',ROBE,(0,0,-.1),(.43,.39,.42)); P('ring','skirt',TRIM,(0,0,-.44),(.38,.34,.28)); P('box','skirt',HAT,(0,-.27,-.2),(.05,.03,.25),(-26,0,0))
+    P('cone','skirt',ROBE,(0,0,-.1),(.43,.39,.42)); P('ring','skirt',PALE,(0,0,-.44),(.38,.34,.28)); P('box','skirt',HAT,(0,-.27,-.2),(.05,.03,.25),(-26,0,0))
     P('box','cape',HAT,(0,.08,-.32),(.25,.04,.36),(12,0,0)); P('ring','body',HAT,(0,0,.55),(.24,.22,.45)); P('ball','body',ICE,(0,-.24,.52),(.06,.05,.06),glow=True)
-    P('ball','head',SKIN,(0,-.03,.24),(.34,.33,.32)); P('ball','head',H,(0,.13,.32),(.39,.33,.33))
-    for x in(-.34,.34): P('cone','head',H,(x,.15,.1),(.09,.13,.2),(180,0,0))
-    P('cone','head',H,(0,.3,-.1),(.28,.12,.46),(188,0,0))
-    for x,ry in((-.2,-26),(.02,6),(.22,28)): P('cone','head',H,(x,-.27,.44),(.12,.1,.13),(160,ry,0))
-    for x in(-.14,.14): P('box','head','#1d2a4d',(x,-.34,.2),(.055,.03,.09))
-    P('tube','hat',HAT,(0,0,.06),(.5,.44,.04),(-20,0,0)); P('ring','hat',TRIM,(0,.03,.13),(.31,.29,.32),(-20,0,0)); P('cone','hat',HAT,(0,.12,.3),(.33,.31,.27),(-24,0,0)); P('cone','hat',HAT,(.03,.3,.5),(.15,.15,.24),(-70,10,0)); P('ball','hat',ICE,(.07,.52,.55),(.08,.08,.08),glow=True); P('box','hat',GOLD,(0,-.27,.27),(.07,.03,.07),(-20,45,0))
-    for a,x in(('armR',0),('armL',0)): P('cone',a,ROBE,(0,0,-.17),(.15,.15,.26)); P('ring',a,TRIM,(0,0,-.35),(.12,.12,.28)); P('ball',a,SKIN,(0,0,-.43),(.085,.085,.085))
+    for a,x in(('armR',0),('armL',0)): P('cone',a,ROBE,(0,0,-.17),(.15,.15,.26)); P('ring',a,PALE,(0,0,-.35),(.12,.12,.28)); P('ball',a,SKIN,(0,0,-.43),(.085,.085,.085))
     for l in('legR','legL'): P('tube',l,'#2b2a3d',(0,0,-.2),(.09,.09,.2)); P('box',l,HAT,(0,-.05,-.42),(.1,.16,.08))
     P('tube','staff','#7b5236',(0,0,.16),(.04,.04,.78)); P('ring','staff',GOLD,(0,0,.98),(.15,.15,.2),(90,0,0)); P('cone','staff',ICE,(0,0,1.12),(.11,.11,.2),glow=True); P('cone','staff',ICE,(0,0,.86),(.11,.11,.09),(180,0,0),glow=True)
     m.ready()
@@ -193,8 +258,41 @@ def wizard(name,H,ROBE,TRIM,HAT,ICE,swaps={}):          # hair, robe, trim, hat,
      {**st(-94,64),'body':(-13,0,-14),'body.y':-.07,'armL':(-74,12,0),'legL':(28,0,0),'legR':(-26,0,0),'cape':(40,0,0),'hat':(8,0,0)},{**st(-90,56),'body':(-10,0,-10),'body.y':-.05,'armL':(-60,14,0),'legL':(24,0,0),'legR':(-22,0,0),'cape':(30,0,0)},{**st(-60,24),'body':(-4,0,-4),'armL':(-24,14,0),'legL':(10,0,0),'legR':(-10,0,0)}])
     m.anim('hurt',[{**st(-40,-40,-40),'body':(26,0,-10),'body.z':-.05,'head':(20,0,12),'hat':(16,0,0),'armL':(-60,55,0),'legR':(-26,0,0),'legL':(14,0,0),'cape':(-14,0,0)}])
     m.anim('win',[{**st(-168,0,-8),'armL':(-14,34,0),'body':(4,0,0),'head':(10,0,0),'cape':(14,0,0)},{**st(-172,0,-4),'armL':(-150,30,0),'body':(6,0,0),'body.z':.06,'head':(12,0,0),'cape':(34,0,0),'hat':(6,0,0),'legL':(24,0,0)}])
-    m.render(swaps=swaps)
-wizard('lumi','#dcecff','#3f7fd0','#eef6ff','#27468c','#9df0ff',{'2':{'#dcecff':'#ffe6f0','#3f7fd0':'#c4508f','#27468c':'#7a2560','#eef6ff':'#fff0f6'}})
+    m.render()
+for i,l in enumerate(('witch','twin','hood','circlet')): mage(f'mage{i}',l)
+
+def archer(name,look):
+    if not want(name): return
+    m=base(name); P=m.part; WOOD='#7b4a2c'
+    m.joint('body','turntable',(0,0,.62)); m.joint('head','body',(0,0,.62)); m.joint('armR','body',(-.32,0,.48)); m.joint('armL','body',(.32,0,.48)); tails(m)
+    m.joint('legR','turntable',(-.15,0,.62)); m.joint('legL','turntable',(.15,0,.62)); m.joint('bow','armL',(0,-.04,-.46)); m.joint('arrow','bow',(0,0,-30)); m.joint('cape','body',(0,.2,.52)); m.joint('coat','body',(0,0,.02)); head(m,look)
+    P('box','body',WEAR,(0,0,.27),(.27,.19,.31)); P('box','body',WOOD,(0,-.01,.03),(.285,.2,.05)); P('box','body',WOOD,(0,-.02,.3),(.06,.19,.36),(0,38,0)); P('box','body',GOLD,(0,-.2,.04),(.06,.03,.05))
+    P('cone','coat',WEAR,(0,0,-.1),(.37,.31,.24)); P('ring','coat',TRIM,(0,0,-.3),(.33,.28,.2))
+    P('box','cape',ACC,(0,.05,-.24),(.24,.035,.3),(10,0,0))
+    if look!='hood': P('ring','body',ACC,(0,-.01,.58),(.25,.23,.38))
+    P('tube','body',WOOD,(-.12,.29,.42),(.1,.1,.29),(0,-28,0))
+    for x,y in((-.3,.27),(-.25,.33),(-.34,.33)): P('cone','body',ACC,(x,y,.8),(.05,.05,.1),(0,-28,0))
+    for s in('armR','armL'): P('tube',s,WEAR,(0,0,-.15),(.105,.105,.17)); P('ball',s,TRIM,(0,0,0),(.14,.14,.13)); P('tube',s,WOOD,(0,0,-.33),(.1,.1,.08)); P('ball',s,SKIN,(0,0,-.45),(.09,.09,.09))
+    for s in('legR','legL'): P('tube',s,'#4b4136',(0,0,-.2),(.12,.12,.22)); P('tube',s,WOOD,(0,0,-.4),(.125,.125,.12)); P('box',s,WOOD,(0,-.05,-.54),(.115,.18,.08))
+    for i in range(-4,5):
+        t=R(i*17); P('box','bow',GL if abs(i)==4 else GOLD if i==0 else WOOD,(0,-.1+.62*(1-math.cos(t)),.62*math.sin(t)),(.045,.05,.105),(-i*17,0,0),glow=abs(i)==4)
+    P('box','bow','#eef6ff',(0,.29,0),(.014,.014,.56))
+    P('tube','arrow','#eef6ff',(0,0,0),(.025,.025,.42),(90,0,0)); P('cone','arrow',GL,(0,-.5,0),(.08,.08,.13),(90,0,0),glow=True); P('box','arrow',ACC,(0,.36,0),(.05,.07,.02))
+    m.ready()
+    def bw(arm,lean=0,side=10,z=0): return {'armL':(arm,side,z),'bow':(-arm+lean,0,0)}
+    m.anim('idle',[{**bw(-34,16,26),'armR':(-8,-12,0)},{**bw(-30,18,28),'armR':(-12,-14,0),'body.z':-.03,'cape':(8,0,0)}])
+    m.anim('run',walk(6,42,30,.09,{'body':lambda a,i:(-14,0,8*a),'armL':lambda a,i:(-36-10*a,22,0),'bow':lambda a,i:(80+10*a,0,0),'armR':lambda a,i:(-26*a,-14,0),'cape':lambda a,i:(40+12*a,0,8*a),'coat':(10,0,0),'head':(8,0,0),'hat':(-6,0,0)}))
+    def shot(z): return [{**bw(-80,0,4,-20+z),'armR':(-84,-6,36),'body':(2,0,-24+z),'arrow.z':30,'legR':(-14,0,0),'legL':(16,0,0)},{**bw(-90,0,0,-14+z),'armR':(-60,-60,70),'body':(-4,0,-34+z),'arrow.z':30,'legR':(-22,0,0),'legL':(24,0,0),'cape':(14,0,0)},
+        {**bw(-92,-6,0,-14+z),'armR':(-30,-86,40),'body':(4,0,-38+z),'legR':(-24,0,0),'legL':(22,0,0),'cape':(34,0,0),'hat':(-6,0,0)},{**bw(-90,-3,0,-14+z),'armR':(-20,-70,20),'body':(0,0,-30+z),'legR':(-20,0,0),'legL':(20,0,0),'cape':(24,0,0)},{**bw(-60,8,14),'armR':(-10,-24,0),'body':(-2,0,-12),'legR':(-8,0,0),'legL':(10,0,0)}]
+    m.anim('atk',shot(0))
+    m.anim('cast',[{**bw(-70,0,10),'armR':(-70,-10,30),'body':(6,0,-14),'body.z':-.12,'legR':(-26,-8,0),'legL':(26,8,0),'arrow.z':30},{**bw(-128,-30,4,-10),'armR':(-96,-56,60),'body':(16,0,-30),'body.z':-.1,'legR':(-30,-8,0),'legL':(30,8,0),'arrow.z':30,'cape':(30,0,0),'head':(-6,0,20)},{**bw(-96,-6,0,-12),'armR':(-20,-90,30),'body':(10,0,-34),'body.z':-.06,'legR':(-30,-8,0),'legL':(28,8,0),'cape':(56,0,0),'hat':(-8,0,0)}])
+    m.anim('dash',[{'body':(-34,0,0),'armR':(66,-20,0),'armL':(60,24,0),'bow':(30,0,0),'legR':(52,0,0),'legL':(-44,0,0),'cape':(68,0,0),'coat':(30,0,0),'head':(24,0,0),'body.z':-.1}])
+    m.anim('down',[{'body':(70,0,20),'body.z':-.42,'armR':(-60,-60,0),'armL':(-50,60,0),'bow':(60,70,0),'legR':(-84,-14,0),'legL':(-84,14,0),'head':(-10,0,30)}])
+    m.anim('atk2',shot(10))
+    m.anim('hurt',[{'body':(26,0,-10),'body.z':-.05,'head':(20,0,12),'armR':(-50,-50,0),**bw(-60,-30,55),'legR':(-26,0,0),'legL':(14,0,0),'cape':(-16,0,0),'hat':(14,0,0)}])
+    m.anim('win',[{**bw(-166,6,8),'armR':(-14,-34,0),'body':(4,0,0),'head':(10,0,0),'cape':(14,0,0)},{**bw(-172,4,6),'armR':(-10,-38,0),'body':(6,0,0),'body.z':.05,'head':(12,0,0),'cape':(34,0,0)}])
+    m.render()
+for i,l in enumerate(('feather','ponytail','hood','long')): archer(f'archer{i}',l)
 
 # ---------- GOBLIN ----------
 m=Model('goblin',64); G='#7cae4a'; P=m.part
@@ -250,4 +348,5 @@ m=Model('crystal',64); P=m.part; m.joint('body','turntable',(0,0,0))
 for x,y,z,s,rx,ry in((0,0,.5,.55,0,4),(-.3,-.05,.3,.36,0,-28),(.3,-.08,.28,.34,8,30),(.08,-.3,.2,.24,30,8)):
     P('cone','body','#4fd6bd',(x,y,z),(s*.34,s*.34,s),(rx,ry,0)); P('box','body','#d6fff4',(x-.04,y-s*.26,z-.05),(.025,.03,s*.42),(rx-16,ry,0),glow=True)
 P('rock','body','#6a6278',(0,0,.02),(.5,.42,.14)); m.ready(); m.render(1)
-json.dump(META,open(os.path.join(OUT,'meta.json'),'w'),indent=1)
+OLD=json.load(open(MF)) if ONLY and os.path.exists(MF) else {}
+if META: json.dump({**OLD,**META},open(MF,'w'),indent=1)
