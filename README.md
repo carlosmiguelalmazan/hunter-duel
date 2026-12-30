@@ -33,8 +33,8 @@ The copy on claude.ai works differently: there, both players must be signed in a
 ## Controls
 | | Move | Attack | Blade Wave | Quake | Raise Shadows | Dash |
 |---|---|---|---|---|---|---|
-| 1 player or online | WASD | Space or left click | 1 | 2 | 3 | 4 |
-| Player 1 of 2 | WASD | Space | 1 | 2 | 3 | 4 |
+| 1 player or online | WASD | Right click | 1 | 2 | 3 | Space |
+| Player 1 of 2 | WASD | F or right click | 1 | 2 | 3 | Space |
 | Player 2 of 2 | Arrows | Enter | 7 | 8 | 9 | 0 |
 | Phone | Joystick | Attack button | 1 | 2 | 3 | 4 |
 
