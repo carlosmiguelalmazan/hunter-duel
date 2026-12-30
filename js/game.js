@@ -357,7 +357,7 @@ function shout(a,b,t){
   if(ko){const d=document.createElement('div'),e=document.createElement('b');d.className='band';e.textContent=a;d.append(e,s);box.append(d)}else box.append(a,s);shoutT=t;
 }
 const MOUSE='<svg viewBox="0 0 18 22" aria-label="Right click"><path d="M10 1h3v1h2v2h1v6h-6z" fill="#ffdf7a"/><path d="M5 1h8v1h2v2h1v14h-1v2h-2v1H5v-1H3v-2H2V4h1V2h2zM9 1v9M2 10h14" fill="none" stroke="currentColor" stroke-width="2"/></svg>';
-const LABEL={one:[MOUSE,'1','2','3','4',matchMedia('(hover:none)').matches?'5':'Space'],p1:['F','1','2','3','4','Space'],p2:['Enter','7','8','9','-','0']},IDS=['atk','wave','nova','raise','stun','dash'];
+const LABEL={one:[MOUSE,'1','2','3','4','Space'],p1:['F','1','2','3','4','Space'],p2:['Enter','7','8','9','-','0']},IDS=['atk','wave','nova','raise','stun','dash'];
 function bars(){for(const i of[0,1])$('k'+i).innerHTML=IDS.map((s,n,_,m=CAST[twoP()?i:meI()].moves[s])=>`<button data-s="${s}" tabindex="-1" aria-label="${m.name}"><canvas width="48" height="48"></canvas><kbd>${LABEL[twoP()?i?'p2':'p1':'one'][n]}</kbd><span>${m.short}</span><i></i><b></b></button>`).join('');
   for(const i of[0,1]){const h=CAST[twoP()?i:meI()];for(const b of $('k'+i).children)icon(b.firstChild,b.dataset.s,h);face($('s'+i).querySelector('.face'),CAST[i].look)}
 }
@@ -380,6 +380,7 @@ function hud(){
   F.forEach((f,i)=>{const e=$('s'+i),q=s=>e.querySelector(s);q('.hp').style.transform=`scaleX(${f.hp/RULES.hp})`;q('.lag').style.transform=`scaleX(${f.lag/RULES.hp})`;q('.pow i').style.transform=`scaleX(${f.power/100})`;q('.pow').classList.toggle('full',f.power>=100);
     const n=nameOf(i),w=f.wins+n;if(e.dataset.w!==w){e.dataset.w=w;q('.nm').textContent=n;q('.pips').innerHTML=Array.from({length:RULES.wins},(_,k)=>`<b class="${k<f.wins?'w':''}"></b>`).join('');e.setAttribute('aria-label',`${n}, ${f.wins} rounds won`)}
     const bar=twoP()?i:i===meI()?0:-1;if(bar>=0)for(const b of $('k'+bar).children){const s=b.dataset.s,p=s==='raise'?1-f.power/100:f.cd[s]>0?f.cd[s]/f.cdm[s]:0;b.querySelector('i').style.transform=`scaleY(${p.toFixed(2)})`;const left=s!=='raise'&&f.cd[s]>40?String(Math.ceil(f.cd[s]/60)):'',num=b.lastChild;if(num.textContent!==left)num.textContent=left;if(s==='raise')b.classList.toggle('ready',f.power>=100)}});
+  $('k0').classList.toggle('names',mode==='intro'||mode==='play'&&round===1&&clock>RULES.seconds*60-150);      // on phones the skills show their names at the start
   const s=Math.max(0,Math.ceil(clock/60));if(s!==sec){sec=s;$('clock').textContent=s;$('clock').style.color=s<=10?'#ff7a6a':''}
 }
 
@@ -412,23 +413,38 @@ const bind=c=>twoP()?P1[c]?[0,P1[c]]:P2[c]?[1,P2[c]]:null:ONE[c]?[0,ONE[c]]:null
 addEventListener('keydown',e=>{
   if(e.ctrlKey||e.metaKey||e.altKey||mode==='menu')return;if(net&&e.code==='Escape'&&!$('pop').hidden&&mode!=='done'){$('pop').hidden=true;return}
   if((e.code==='Escape'||e.code==='KeyP')&&!e.repeat){mode==='pause'?resume():pause();return}
-  const b=bind(e.code);if(b&&['play','intro','ko'].includes(mode)){if(!e.repeat)keys[b[0]][b[1]]=1;e.preventDefault()}
+  const b=bind(e.code);if(b&&['play','intro','ko'].includes(mode)){if(canHover.matches)setTouch(false);if(!e.repeat)keys[b[0]][b[1]]=1;e.preventDefault()}
 });
 addEventListener('keyup',e=>{for(const [i,m] of[[0,P1],[1,P2]])if(m[e.code])keys[i][m[e.code]]=0});
 const away=()=>{if(net){for(const k in keys[0])keys[0][k]=0}else pause()};addEventListener('blur',away);document.addEventListener('visibilitychange',()=>document.hidden&&away());addEventListener('contextmenu',e=>{if(e.target.tagName!=='INPUT')e.preventDefault()});
-const held=new Map(),moveStick=e=>{const r=$('stick').getBoundingClientRect(),x=(e.clientX-r.left-r.width/2)/44,y=(e.clientY-r.top-r.height/2)/44,n=Math.max(1,Math.hypot(x,y));stick.x=x/n;stick.y=y/n;$('stick').firstChild.style.transform=`translate(${stick.x*34}px,${stick.y*34}px)`};
-$('stick').addEventListener('pointerdown',e=>{e.preventDefault();stick.id=e.pointerId;moveStick(e)});
+/* touch layout: on for phones and tablets; a laptop with a touch screen switches to whichever was used last */
+const setTouch=on=>document.documentElement.classList.toggle('touch',on),canHover=matchMedia('(hover:hover)');setTouch(matchMedia('(pointer:coarse)').matches);
+addEventListener('pointerdown',e=>{if(e.pointerType!=='mouse')setTouch(true);else if(canHover.matches)setTouch(false)},true);
+/* the joystick appears under the thumb, anywhere on the left, and follows it when it slides too far */
+const held=new Map(),moveStick=e=>{
+  const s=$('stick'),R=s.offsetWidth*.4;let x=e.clientX-stick.ox,y=e.clientY-stick.oy,n=Math.hypot(x,y);
+  if(n>R*1.6){const k=1-R*1.6/n;stick.ox+=x*k;stick.oy+=y*k;x-=x*k;y-=y*k;n=R*1.6}
+  const z=$('zone').getBoundingClientRect(),w=s.offsetWidth/2;s.style.left=stick.ox-z.left-w+'px';s.style.top=stick.oy-z.top-w+'px';s.style.bottom='auto';
+  const m=n/R,k=m<.18?0:1/Math.max(R,n);stick.x=x*k;stick.y=y*k;s.firstChild.style.transform=`translate(${stick.x*R*.8}px,${stick.y*R*.8}px)`};
+const dropStick=()=>{const s=$('stick');stick.id=null;stick.x=stick.y=0;s.classList.remove('on');s.removeAttribute('style');s.firstChild.style.transform=''};
+$('zone').addEventListener('pointerdown',e=>{
+  e.preventDefault();if(stick.id!==null)return;const z=$('zone').getBoundingClientRect(),w=$('stick').offsetWidth/2,fit=(v,a,b)=>Math.max(a,Math.min(b,v));
+  stick.id=e.pointerId;stick.ox=fit(e.clientX,z.left+w,z.right-w);stick.oy=fit(e.clientY,z.top+w,z.bottom-w);$('stick').classList.add('on');moveStick(e)});
 addEventListener('pointermove',e=>e.pointerId===stick.id&&moveStick(e));
-for(const i of[0,1])$('k'+i).addEventListener('pointerdown',e=>{const b=e.target.closest('button');if(!b)return;e.preventDefault();b.releasePointerCapture?.(e.pointerId);keys[i][b.dataset.s]=1;held.set(e.pointerId,[i,b.dataset.s,b]);b.classList.add('on')});
+const nearBtn=(box,e)=>{let b=null,m=14;for(const q of box.children){const r=q.getBoundingClientRect(),d=Math.hypot(e.clientX-r.left-r.width/2,e.clientY-r.top-r.height/2)-r.width/2;if(d<m){m=d;b=q}}return b};      // a near miss still counts
+for(const i of[0,1])$('k'+i).addEventListener('pointerdown',e=>{const b=e.target.closest('button')||(e.pointerType!=='mouse'&&nearBtn($('k'+i),e));if(!b)return;e.preventDefault();b.releasePointerCapture?.(e.pointerId);keys[i][b.dataset.s]=1;held.set(e.pointerId,[i,b.dataset.s,b]);b.classList.add('on')});
 const atkBtn=()=>$('k0').querySelector('[data-s=atk]');let rmb=false;    // right mouse button attacks, for player 1
 $('stage').addEventListener('mousedown',e=>{if(e.button!==2||!['play','intro','ko'].includes(mode)||!$('pop').hidden)return;e.preventDefault();rmb=true;keys[0].atk=1;atkBtn()?.classList.add('on')});
 addEventListener('mouseup',e=>{if(e.button!==2||!rmb)return;rmb=false;keys[0].atk=0;atkBtn()?.classList.remove('on')});
-for(const n of['pointerup','pointercancel'])addEventListener(n,e=>{if(e.pointerId===stick.id){stick.id=null;stick.x=stick.y=0;$('stick').firstChild.style.transform=''}const s=held.get(e.pointerId);if(s){held.delete(e.pointerId);keys[s[0]][s[1]]=0;s[2].classList.remove('on')}});
+for(const n of['pointerup','pointercancel'])addEventListener(n,e=>{if(e.pointerId===stick.id)dropStick();const s=held.get(e.pointerId);if(s){held.delete(e.pointerId);keys[s[0]][s[1]]=0;s[2].classList.remove('on')}});
 const pick=(id,f)=>$(id).onclick=e=>{const b=e.target.closest('button');if(!b||b.disabled)return;const [k,v]=Object.entries(b.dataset)[0];f(v,k);store();wake();SFX.pick();if(editing>=0)return;menu();$(id).querySelector(`[data-${k}="${v}"]`)?.focus()};
 for(const i of[0,1])pick('c'+i,(n,k)=>{if(k==='e')editLook(i);else O.kit[i]=+n});pick('modes',m=>O.mode=m==='cpu'?O.level||'normal':m);pick('levels',m=>O.mode=m);pick('arenas',a=>O.arena=+a);
 $('nick').value=O.nick;$('nick').oninput=()=>{O.nick=cleanName($('nick').value);store();showInLobby()};
 $('fight').onclick=()=>{if(O.mode!=='online')return match();wake();if(friendAct){SFX.pick();friendAct()}else invite()};
 $('pause').onclick=pause;
+/* full screen hides the browser's bars; phones that allow it also stay sideways */
+$('full').hidden=!document.fullscreenEnabled;$('full').onclick=()=>{SFX.pick();if(document.fullscreenElement)document.exitFullscreen();else document.documentElement.requestFullscreen({navigationUI:'hide'}).then(()=>screen.orientation?.lock?.('landscape')).catch(()=>{})};
+document.addEventListener('fullscreenchange',()=>$('full').setAttribute('aria-label',document.fullscreenElement?'Leave full screen':'Full screen'));
 const muteText=()=>{$('mute').innerHTML='<svg viewBox="0 0 24 24"><path d="M3 9v6h4l6 5V4L7 9z" fill="currentColor"/><path d="'+(O.mute?'M16 9l6 6M22 9l-6 6':'M16 8.5v7M20 6v12')+'"/></svg>';$('mute').setAttribute('aria-label',O.mute?'Turn sound on':'Turn sound off')};$('mute').onclick=()=>{O.mute=!O.mute;store();wake();muteText();$('mute').blur()};
 
 /* ---------- start ---------- */

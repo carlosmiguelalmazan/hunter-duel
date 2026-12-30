@@ -39,7 +39,8 @@ The copy on claude.ai works differently: there, both players must be signed in a
 | 1 player or online | WASD | Right click | 1 | 2 | 3 | 4 | Space |
 | Player 1 of 2 | WASD | F or right click | 1 | 2 | 3 | 4 | Space |
 | Player 2 of 2 | Arrows | Enter | 7 | 8 | 9 | - | 0 |
-| Phone | Joystick | Attack button | 1 | 2 | 3 | 4 | 5 |
+
+**Phones and tablets** (best held sideways): put your left thumb anywhere on the left side and the joystick appears under it. On the right, the big red button attacks and the skills sit around it; their names show when a match starts. On phones that allow it, the button at the top of the menu fills the whole screen. A laptop with a touch screen switches between touch and keyboard, whichever you used last.
 
 P or Esc pauses. In an online duel it offers to leave instead, and the fight keeps going.
 
