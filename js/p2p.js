@@ -11,7 +11,7 @@ function p2pRoom(){
   const change=()=>{snap=Object.freeze(other?[me(mine),other]:[me(mine)]);if(!queued){queued=true;setTimeout(()=>{queued=false;for(const f of subs)f({peers:snap})},16)}};
   const say=s=>{if(s!==status){status=s;change()}},later=(f,ms)=>{clearTimeout(timer);const r=run;timer=setTimeout(()=>r===run&&f(),ms)};
   const load=()=>window.Peer?Promise.resolve():new Promise((ok,no)=>{const s=document.createElement('script');s.src='js/peerjs.min.js';s.onload=ok;s.onerror=()=>{s.remove();no()};document.head.append(s)});
-  const waiting=()=>say(location.protocol==='file:'?'Your code is '+code+'. Your friend types it in their copy of the game. Keep this open.':'Send your friend the link, or the code '+code+'. They show up here when they open it. Keep this page open.');
+  const waiting=()=>say(location.protocol==='file:'?'Waiting for your friend. They type this code in their copy of the game. Keep this open.':'Waiting for your friend. Send them the link or this code, and keep this page open.');
   function drop(){const c=conn;conn=null;other=null;rx=0;try{c?.close()}catch{}change()}
   function lost(){drop();if(role==='host')waiting();else if(role==='guest'){say('Connection lost. Trying again…');later(dial,1500)}}
   function attach(c){
@@ -68,7 +68,7 @@ function p2pRoom(){
   return {
     peers:()=>snap,connected:()=>true,onConnection:f=>{setTimeout(()=>f(true),0)},onPeers:f=>{subs.push(f);change()},
     presence:async patch=>{const m={...mine};for(const k in patch)patch[k]===null?delete m[k]:m[k]=patch[k];mine=m;dirty=true;change()},
-    status:()=>status,role:()=>role,joined:()=>!!other,
+    status:()=>status,role:()=>role,code:()=>code,joined:()=>!!other,
     invite(){if(role!=='host')start('host',rand(6));return location.protocol==='file:'?code:location.href.split('#')[0]+'#'+code},
     join(c){c=String(c).toUpperCase().replace(/[^A-Z0-9]/g,'');if(!CODE.test(c)){say('A code has 6 letters or numbers. Check it and try again.');return false}start('guest',c);return true},
     resume(){let c='';try{c=sessionStorage.getItem('hunter-duel-code')||''}catch{}const h=location.hash.slice(1).toUpperCase();if(CODE.test(h))this.join(h);else if(CODE.test(c))start('host',c)},

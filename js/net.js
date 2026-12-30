@@ -87,7 +87,7 @@ function netTick(){                                        // returns false whil
   }catch(e){replaying=false;console.warn('bad packet',e)}
   const quiet=now-n.heard;if(quiet>15000){endNet('Lost the connection to '+n.friend);return false}
   if(quiet>1200){if(!n.wait||shoutT<10)shout('Hold on','Waiting for '+n.friend,60);n.wait=true;return false}
-  if(n.wait){n.wait=false;$('shout').innerHTML='';shoutT=0}
+  if(n.wait){n.wait=false;$('shout').innerHTML=$('shout').className='';shoutT=0}
   return true;
 }
 function hostInput(){const n=net,v=n.steps<n.hq.length?n.hq[n.steps]:n.hq.length?n.hq[n.hq.length-1]:n.last0;n.steps++;return v}
@@ -126,15 +126,20 @@ function lobby(force){
   if(card?.to&&!others.some(p=>p.peer===card.to))setCard({to:null,ac:0});
   const asking=p=>p.presence.d.a==='open'&&p.presence.d.to===mine&&card?.to!==p.peer;others.sort((a,b)=>asking(b)-asking(a));   // challengers first
   const key=JSON.stringify([roomState,P2P&&room?[room.status(),room.role()]:0,card?.to,others.map(p=>[p.peer,p.presence.d,p.isMe])]);if(key===lobbyKey&&!force)return;lobbyKey=key;
-  if(P2P&&room){$('join').hidden=others.length>0||room.role()!=='';if(!inviteBusy)$('fight').textContent=others.length?'Friend connected':'Invite a friend';$('fight').disabled=others.length>0}
+  friendAct=null;const one=P2P&&others[0];
+  if(P2P&&room){                                           // playing by link: one friend, so the big button does everything
+    const hosting=room.role()==='host',b=$('fight');$('join').hidden=!!one||room.role()!=='';$('invite').hidden=!!one||!hosting;$('myCode').textContent=room.code();let t=hosting?shareLabel():'Invite a friend',busy=false;
+    if(one){const d=one.presence.d,sent=card?.to===one.peer;busy=d.a!=='open';t=busy?'In a duel':asking(one)?'Accept duel':sent?'Cancel':'Challenge';friendAct=asking(one)?()=>accept(one):sent?()=>{setCard({to:null,ac:0});lobby(true)}:()=>challenge(one.peer)}
+    if(one||!inviteBusy)b.textContent=t;b.disabled=busy;
+  }
   const box=$('people'),el=(t,c,s)=>{const e=document.createElement(t);if(c)e.className=c;if(s)e.textContent=s;return e};box.replaceChildren();
-  $('lobbyMsg').textContent=roomState==='loading'?'Connecting…':P2P&&room&&!others.length?room.status()||'Press Invite a friend and send them the link. They need no account, only a browser.':roomState==='off'?'Online play is not available here. Open the game on claude.ai while signed in, using an invite.':others.length?'Here now':'Your friend is not here yet. Invite them with Share on this page, then send them the link. They show up here when they open it.';
+  $('lobbyMsg').textContent=roomState==='loading'?'Connecting…':P2P&&room&&!others.length?room.status()||'Press Invite a friend and send them the link. They need no account. You connect directly, so you can see each other’s internet address.':roomState==='off'?'Online play is not available here. Open the game on claude.ai while signed in, using an invite.':others.length?P2P?asking(one)?'Your friend is ready to fight.':card?.to?'Challenge sent. Waiting for them to accept.':'Your friend is here. Pick your hunter, then challenge them.':'Here now':'Your friend is not here yet. Invite them with Share on this page, then send them the link. They show up here when they open it.';
   for(const p of others){
     const d=p.presence.d,row=el('div','row'),h=HUNTERS[d.h]||HUNTERS[0],c=mk(26,26);if(IMG.ash)c.getContext('2d').drawImage(IMG[h.id],19,8,26,26,0,0,26,26);
-    const asks=asking(p),busy=d.a!=='open',sent=card?.to===p.peer,name=(cleanName(d.n)||h.name)+(p.isMe?' (your other tab)':'');
+    if(asking(p))row.classList.add('asks');const asks=asking(p),busy=d.a!=='open',sent=card?.to===p.peer,name=(cleanName(d.n)||h.name)+(p.isMe?' (your other tab)':'');
     const t=el('span','',name);t.append(el('small','',asks?'challenges you!':sent?'waiting for an answer':busy?'in a duel':'ready'));
     const b=el('button',asks?'yes':'',asks?'Accept':sent?'Cancel':'Challenge');b.disabled=busy;b.id='duel-'+p.peer;b.setAttribute('aria-label',b.textContent+' '+name);
-    b.onclick=()=>{wake();SFX.pick();asks?accept(p):sent?(setCard({to:null,ac:0}),lobby(true)):challenge(p.peer)};row.append(c,t,b);box.append(row);
+    b.onclick=()=>{wake();SFX.pick();asks?accept(p):sent?(setCard({to:null,ac:0}),lobby(true)):challenge(p.peer)};row.append(c,t);if(!P2P)row.append(b);box.append(row);
   }
 }
 function startNet(p,guest){
@@ -143,15 +148,16 @@ function startNet(p,guest){
   setCard({a:'duel'});
   if(guest){F=[];mode='link';$('menu').hidden=true;document.body.classList.add('run');shout('Get ready','Joining '+f,600)}else match();
 }
-function endNet(msg){if(!net)return;net=null;setCard({to:null,ac:0,a:'open'});if(mode==='menu')return;mode='done';for(const k of keys)for(const s in k)k[s]=0;shoutT=0;$('shout').innerHTML='';pop('Duel over',msg+'.','Back to the lobby',menu,'')}
+function endNet(msg){if(!net)return;net=null;setCard({to:null,ac:0,a:'open'});if(mode==='menu')return;mode='done';for(const k of keys)for(const s in k)k[s]=0;shoutT=0;$('shout').innerHTML=$('shout').className='';pop('Duel over',msg+'.','Back to the lobby',menu,'')}
 function finished(){                                       // match result, on both sides
   const n=net,w=F[winner],l=F[1-winner],win=winner===n.me;n.again=false;
   pop(win?'You win!':'Defeated',`${n.names[winner]} beat ${n.names[1-winner]} ${w.wins} to ${l.wins}.`,'Rematch',()=>{n.again=true;room.presence({r:n.no}).catch(()=>{});$('pa').textContent='Waiting for '+n.friend+'…';$('pa').disabled=true},'Leave duel');
 }
-let inviteBusy=0;
+let inviteBusy=0,friendAct=null;
+const canShare=()=>location.protocol!=='file:'&&matchMedia('(hover:none)').matches&&!!navigator.share,shareLabel=()=>location.protocol==='file:'?'Copy code':canShare()?'Send link':'Copy link';
 async function invite(){                                   // the big button in online mode
   const b=$('fight'),link=P2P&&room?room.invite():GAME_LINK,web=link.startsWith('http'),show=(t)=>{b.textContent=t;clearTimeout(inviteBusy);inviteBusy=setTimeout(()=>{inviteBusy=0;if(mode==='menu'&&O.mode==='online'){if(P2P)lobby(true);else b.textContent='Copy game link'}},1800)};
-  if(P2P&&web&&matchMedia('(hover:none)').matches&&navigator.share)try{await navigator.share({title:'Hunter Duel',text:'Duel me in Hunter Duel!',url:link});return}catch(e){if(e?.name==='AbortError')return}
+  if(P2P&&canShare())try{await navigator.share({title:'Hunter Duel',text:'Duel me in Hunter Duel!',url:link});return}catch(e){if(e?.name==='AbortError')return}
   try{await navigator.clipboard.writeText(link);show(web?'Link copied':'Code copied')}catch{show('Copy blocked');$('lobbyMsg').textContent='Copy this by hand: '+link}
 }
 async function goOnline(){
