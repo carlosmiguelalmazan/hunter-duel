@@ -2,7 +2,8 @@
    Both players have the page open. The challenger's page is the host: it runs the real match and shares the
    state about 30 times a second. The guest's page sends its inputs, predicts its own moves so they feel instant,
    and corrects itself whenever the host's state arrives. Everything travels as "presence" in the page's room. */
-const NEUTRAL=7<<5|7<<9,IDLIST=Object.keys(MOVES),STATES=['idle','run','atk','cast','dash','hurt','down','win'],MODES=['intro','play','ko','done'],KINDS=Object.keys(SHADOWS);
+const IDLIST=Object.keys(MOVES),NB=IDLIST.length,MASK=(1<<NB)-1,NEUTRAL=7<<NB|7<<NB+4,KINDLIST=Object.keys(SHOTS),VER=3,     // raise VER when both players need the same new version
+ STATES=['idle','run','atk','cast','dash','hurt','down','win'],MODES=['intro','play','ko','done'],KINDS=Object.keys(SHADOWS);
 const R2=v=>Math.round(v*100)/100,N=v=>Number.isFinite(+v)?+v:0,oneOf=(l,i,d=0)=>l[i]??l[d];
 let room=null,roomState='loading',net=null,replaying=false,card=null,lobbyKey='',dashHeld=0;
 const cleanName=s=>String(s??'').replace(/[^\p{L}\p{N} _.\-]/gu,'').trim().slice(0,12);
@@ -32,11 +33,11 @@ function encode(){
   const k=keys[0];let x=(k.r?1:0)-(k.l?1:0),y=(k.d?1:0)-(k.u?1:0);if(stick.x||stick.y){x=stick.x;y=stick.y}
   const n=Math.max(1,Math.hypot(x,y));dashHeld=k.dash?dashHeld+1:0;let b=0;
   IDLIST.forEach((s,i)=>{if(k[s]&&!(s==='dash'&&dashHeld>12))b|=1<<i});
-  return b|Math.round(x/n*7)+7<<5|Math.round(y/n*7)+7<<9;
+  return b|Math.round(x/n*7)+7<<NB|Math.round(y/n*7)+7<<NB+4;
 }
-function decode(f,e,extra){e=N(e)|0;const v=f.in;v.x=((e>>5&15)-7)/7;v.y=((e>>9&15)-7)/7;IDLIST.forEach((s,i)=>v[s]=(e|extra)>>i&1)}
+function decode(f,e,extra){e=N(e)|0;const v=f.in;v.x=((e>>NB&15)-7)/7;v.y=((e>>NB+4&15)-7)/7;IDLIST.forEach((s,i)=>v[s]=(e|extra)>>i&1)}
 function advance(a,b){                                     // one tick of a live online round, identical on both sides
-  clock--;if(stop>0){stop--;net.carry[0]|=a&31;net.carry[1]|=b&31;return}
+  clock--;if(stop>0){stop--;net.carry[0]|=a&MASK;net.carry[1]|=b&MASK;return}
   decode(F[0],a,net.carry[0]);decode(F[1],b,net.carry[1]);net.carry=[0,0];sim();
 }
 
@@ -44,9 +45,9 @@ function advance(a,b){                                     // one tick of a live
 function pack(){
   const n=net,ids=new Map(mobs.map((m,i)=>[m,i+2]));F.forEach((f,i)=>ids.set(f,i));
   const s=[n.q,++n.seq,n.no,simT,MODES.indexOf(mode),phaseT,round,winner,clock,stop,n.carry,n.ack,uid,O.arena,hs,
-    F.map(f=>[R2(f.x),R2(f.y),R2(f.vx),R2(f.vy),f.dir,STATES.indexOf(f.st),f.t,f.fr,Math.max(0,IDLIST.indexOf(f.act)),R2(f.hp),R2(f.power),f.inv,f.flash,f.stun,f.combo,f.comboT,IDLIST.map(k=>f.cd[k]||0),f.done?1:0,f.actId||0,f.wins,f.id]),
+    F.map(f=>[R2(f.x),R2(f.y),R2(f.vx),R2(f.vy),f.dir,STATES.indexOf(f.st),f.t,f.fr,Math.max(0,IDLIST.indexOf(f.act)),R2(f.hp),R2(f.power),f.inv,f.flash,f.stun,f.combo,f.comboT,IDLIST.map(k=>f.cd[k]||0),f.done?1:0,f.actId||0,f.wins,f.id,f.slow,f.dizzy]),
     mobs.map(m=>[KINDS.indexOf(m.k),R2(m.x),R2(m.y),m.team,m.hp,m.dir,m.st,m.t,m.life,R2(m.kx),R2(m.ky),m.max0,R2(m.ax||0),R2(m.ay||0),m.bit?1:0,ids.get(m.foe)??-1,m.go===false?0:1,m.anim,m.id]),
-    shots.map(s=>[s.soft?1:0,R2(s.x),R2(s.y),R2(s.vx),R2(s.vy),s.dir,s.t,s.team,[...s.seen]]),n.hq,n.last0,n.log,n.names];
+    shots.map(s=>[KINDLIST.indexOf(s.k),R2(s.x),R2(s.y),R2(s.vx),R2(s.vy),s.dir,s.t,s.team,[...s.seen]]),n.hq,n.last0,n.log,n.names];
   while(s[20].length&&JSON.stringify(s).length>3600)s[20]=s[20].slice(1);
   return s;
 }
@@ -55,12 +56,12 @@ function unpack(s){
   if(fresh){n.no=no;O.arenaNet=ARENAS[ar]?ar:0;hs=[HUNTERS[h[0]]?h[0]:0,HUNTERS[h[1]]?h[1]:1];n.names=[cleanName(names[0]),cleanName(names[1])];buildArena();F=[fighter(0),fighter(1)];openArena()}
   if(newR){fx=[];nums=[];for(const f of F)f.lag=RULES.hp}
   simT=N(st);phaseT=N(ph);round=N(rd);winner=N(wn);clock=N(ck);stop=N(sp);n.carry=[N(ca[0]),N(ca[1])];n.ack=N(ack);uid=N(ud);n.hq=hq.slice(0,8).map(N);n.last0=N(l0);n.steps=0;
-  fs.forEach((a,i)=>{const f=F[i];if(!f)return;const [x,y,vx,vy,dir,sti,t,fr,act,hp,pw,inv,fl,stn,co,cT,cd,done,actId,wins,id]=a;
-    Object.assign(f,{x:N(x),y:N(y),vx:N(vx),vy:N(vy),dir:N(dir)&7,st:oneOf(STATES,sti),t:N(t),fr:clamp(N(fr)|0,0,4),act:oneOf(IDLIST,act),hp:clamp(N(hp),0,RULES.hp),power:clamp(N(pw),0,100),inv:N(inv),flash:N(fl),stun:N(stn),combo:clamp(N(co)|0,0,2),comboT:N(cT),done:!!done,lands:false,actId:N(actId),wins:N(wins),id:N(id)});
-    IDLIST.forEach((k,j)=>{f.cd[k]=N(cd[j]);f.cdm[k]=MOVES[k].cd||0})});
+  fs.forEach((a,i)=>{const f=F[i];if(!f)return;const [x,y,vx,vy,dir,sti,t,fr,act,hp,pw,inv,fl,stn,co,cT,cd,done,actId,wins,id,slow,dizzy]=a;
+    Object.assign(f,{x:N(x),y:N(y),vx:N(vx),vy:N(vy),dir:N(dir)&7,st:oneOf(STATES,sti),t:N(t),fr:clamp(N(fr)|0,0,4),act:oneOf(IDLIST,act),hp:clamp(N(hp),0,RULES.hp),power:clamp(N(pw),0,100),inv:N(inv),flash:N(fl),stun:N(stn),combo:clamp(N(co)|0,0,2),comboT:N(cT),done:!!done,lands:false,actId:N(actId),wins:N(wins),id:N(id),slow:N(slow),dizzy:N(dizzy)});
+    IDLIST.forEach((k,j)=>{f.cd[k]=N(cd[j]);f.cdm[k]=f.h.moves[k].cd||0})});
   mobs=ms.slice(0,8).map(a=>{const k=oneOf(KINDS,a[0]),d=SHADOWS[k];return {shadow:true,k,d,x:N(a[1]),y:N(a[2]),team:a[3]?1:0,hp:N(a[4]),max:d.hp,r:d.r,dir:N(a[5])&7,st:['walk','wind','hit'].includes(a[6])?a[6]:'walk',t:N(a[7]),life:N(a[8]),kx:N(a[9]),ky:N(a[10]),max0:N(a[11])||1,ax:N(a[12]),ay:N(a[13]),bit:!!a[14],foeI:N(a[15]),go:!!a[16],anim:N(a[17]),id:N(a[18]),flash:0}});
   for(const m of mobs)m.foe=m.foeI<0?null:m.foeI<2?F[m.foeI]:mobs[m.foeI-2];
-  shots=ss.slice(0,24).map(a=>makeShot(!!a[0],a[7]?1:0,N(a[1]),N(a[2]),N(a[3]),N(a[4]),N(a[5])&7,N(a[6]),a[8]));
+  shots=ss.slice(0,24).map(a=>makeShot(oneOf(KINDLIST,a[0]),a[7]?1:0,N(a[1]),N(a[2]),N(a[3]),N(a[4]),N(a[5])&7,N(a[6]),a[8]));
   const md2=oneOf(MODES,md),was=mode;mode=md2;
   for(const e of log)if(e[0]>n.eid){n.eid=e[0];if(e[1]!==1)playEv(e.slice(2))}
   if(mode==='done'&&was!=='done')finished();else if(was==='done'&&mode!=='done')$('pop').hidden=true;
@@ -99,7 +100,7 @@ function guestTick(){
 }
 function guestInput(){                                     // host side: next input from the guest, in order
   const n=net,have=n.maxG-n.ack;let extra=0;
-  if(have>6)while(n.maxG-n.ack>3){n.ack++;extra|=(n.in[n.ack&63]||0)&31}
+  if(have>6)while(n.maxG-n.ack>3){n.ack++;extra|=(n.in[n.ack&63]||0)&MASK}
   if(n.maxG>n.ack){n.ack++;n.last1=n.in[n.ack&63]??n.last1}
   return n.last1|extra;
 }
@@ -112,7 +113,7 @@ function netSend(){
 
 /* ---------- lobby ---------- */
 function setCard(patch){card={...card,...patch};room?.presence({d:card,...(card.a==='open'?{s:null,i:null,r:null}:{})}).catch(()=>{})}
-function showInLobby(){if(!room)return;if(O.mode==='online'){const o=card||{to:null,q:0,ac:0};setCard({...o,n:myName(),h:O.me,a:'open'})}else if(card){card=null;room.presence({d:null,s:null,i:null,r:null}).catch(()=>{})}}
+function showInLobby(){if(!room)return;if(O.mode==='online'){const o=card||{to:null,q:0,ac:0};setCard({...o,n:myName(),h:O.me,v:VER,a:'open'})}else if(card){card=null;room.presence({d:null,s:null,i:null,r:null}).catch(()=>{})}}
 function challenge(peer){setCard({to:peer,q:1+Math.floor(Math.random()*1e9),ac:0});lobby(true)}
 function accept(p){setCard({to:p.peer,q:p.presence.d.q,ac:1});lobby(true)}
 function lobby(force){
@@ -129,15 +130,15 @@ function lobby(force){
   friendAct=null;const one=P2P&&others[0];
   if(P2P&&room){                                           // playing by link: one friend, so the big button does everything
     const hosting=room.role()==='host',b=$('fight');$('join').hidden=!!one||room.role()!=='';$('invite').hidden=!!one||!hosting;$('myCode').textContent=room.code();let t=hosting?shareLabel():'Invite a friend',busy=false;
-    if(one){const d=one.presence.d,sent=card?.to===one.peer;busy=d.a!=='open';t=busy?'In a duel':asking(one)?'Accept duel':sent?'Cancel':'Challenge';friendAct=asking(one)?()=>accept(one):sent?()=>{setCard({to:null,ac:0});lobby(true)}:()=>challenge(one.peer)}
+    if(one){const d=one.presence.d,sent=card?.to===one.peer;busy=d.a!=='open'||d.v!==VER;t=d.v!==VER?'Refresh the page':busy?'In a duel':asking(one)?'Accept duel':sent?'Cancel':'Challenge';friendAct=asking(one)?()=>accept(one):sent?()=>{setCard({to:null,ac:0});lobby(true)}:()=>challenge(one.peer)}
     if(one||!inviteBusy)b.textContent=t;b.disabled=busy;
   }
   const box=$('people'),el=(t,c,s)=>{const e=document.createElement(t);if(c)e.className=c;if(s)e.textContent=s;return e};box.replaceChildren();
-  $('lobbyMsg').textContent=roomState==='loading'?'Connecting…':P2P&&room&&!others.length?room.status()||'Press Invite a friend and send them the link. They need no account. You connect directly, so you can see each other’s internet address.':roomState==='off'?'Online play is not available here. Open the game on claude.ai while signed in, using an invite.':others.length?P2P?asking(one)?'Your friend is ready to fight.':card?.to?'Challenge sent. Waiting for them to accept.':'Your friend is here. Pick your hunter, then challenge them.':'Here now':'Your friend is not here yet. Invite them with Share on this page, then send them the link. They show up here when they open it.';
+  $('lobbyMsg').textContent=roomState==='loading'?'Connecting…':P2P&&room&&!others.length?room.status()||'Press Invite a friend and send them the link. They need no account. You connect directly, so you can see each other’s internet address.':roomState==='off'?'Online play is not available here. Open the game on claude.ai while signed in, using an invite.':others.length?P2P?one.presence.d.v!==VER?'One of you has an older version of the game. Both refresh the page, then invite again.':asking(one)?'Your friend is ready to fight.':card?.to?'Challenge sent. Waiting for them to accept.':'Your friend is here. Pick your hunter, then challenge them.':'Here now':'Your friend is not here yet. Invite them with Share on this page, then send them the link. They show up here when they open it.';
   for(const p of others){
-    const d=p.presence.d,row=el('div','row'),h=HUNTERS[d.h]||HUNTERS[0],c=mk(26,26);if(IMG.ash)c.getContext('2d').drawImage(IMG[h.id],19,8,26,26,0,0,26,26);
-    if(asking(p))row.classList.add('asks');const asks=asking(p),busy=d.a!=='open',sent=card?.to===p.peer,name=(cleanName(d.n)||h.name)+(p.isMe?' (your other tab)':'');
-    const t=el('span','',name);t.append(el('small','',asks?'challenges you!':sent?'waiting for an answer':busy?'in a duel':'ready'));
+    const d=p.presence.d,row=el('div','row'),h=HUNTERS[d.h]||HUNTERS[0],c=mk(26,26);face(c,h);
+    if(asking(p))row.classList.add('asks');const asks=asking(p),busy=d.a!=='open'||d.v!==VER,sent=card?.to===p.peer,name=(cleanName(d.n)||h.name)+(p.isMe?' (your other tab)':'');
+    const t=el('span','',name);t.append(el('small','',asks?'challenges you!':sent?'waiting for an answer':d.v!==VER?'needs to refresh the page':busy?'in a duel':'ready'));
     const b=el('button',asks?'yes':'',asks?'Accept':sent?'Cancel':'Challenge');b.disabled=busy;b.id='duel-'+p.peer;b.setAttribute('aria-label',b.textContent+' '+name);
     b.onclick=()=>{wake();SFX.pick();asks?accept(p):sent?(setCard({to:null,ac:0}),lobby(true)):challenge(p.peer)};row.append(c,t);if(!P2P)row.append(b);box.append(row);
   }

@@ -1,15 +1,17 @@
 """Builds the 3D models, animations and pixel sprites.
 Run:  python build_models.py      (needs: pip install bpy pillow, Python 3.13)
+      python build_models.py lumi   builds only the models you name
 Output: blender/<name>.blend  and  sprites/<name>.png
 Sprite sheets: 5 columns = directions (S, SE, E, NE, N); each row = one animation frame.
 Note: this overwrites the .blend files, so save hand edits under another name."""
-import bpy, math, os, json
+import bpy, math, os, json, sys
 from PIL import Image
 HERE=os.path.dirname(os.path.abspath(__file__)); OUT=os.path.join(HERE,'..','sprites'); TMP=os.path.join(bpy.app.tempdir or '/tmp','f.png')
 PX=20            # pixels kada 1 unit sa Blender
 PITCH=math.radians(38)
 R=math.radians
 OUTLINE=(22,14,30)
+ONLY=[a for a in sys.argv[1:] if a.isalnum()]
 
 def hexrgb(h): return tuple(int(h[i:i+2],16) for i in (1,3,5))
 def lin(c): c/=255; return c/12.92 if c<=.04045 else ((c+.055)/1.055)**2.4
@@ -58,6 +60,7 @@ class Model:
             s.f+=1
     def ready(s): s.base={k:tuple(o.location) for k,o in s.j.items()}
     def render(s,dirs=5,swaps={}):
+        if ONLY and s.name not in ONLY: return
         sc=s.sc; aim=.8*s.size/64
         cam=bpy.data.cameras.new('cam'); co=bpy.data.objects.new('cam',cam); sc.collection.objects.link(co); cam.type='ORTHO'; cam.ortho_scale=s.size/PX
         d=20; co.location=(0,-d*math.cos(PITCH),aim+d*math.sin(PITCH)); co.rotation_euler=(math.pi/2-PITCH,0,0); sc.camera=co
@@ -106,7 +109,7 @@ class Model:
             if os.path.exists(b): os.remove(b)
         META[s.name]={'size':s.size,'foot':round(s.size/2+aim*math.cos(PITCH)*PX),'anims':{k:[v[0]-1,v[1]] for k,v in s.anims.items()}}
         print('ok',s.name,sheet.size)
-META={}
+META=json.load(open(os.path.join(OUT,'meta.json'))) if ONLY else {}
 
 def walk(n,leg=34,arm=26,bob=.06,extra=None):
     out=[]
@@ -157,6 +160,41 @@ hunter('ash','#e9e2d6','#39405c','#5b6488','#d8324a','#8ff7e0')
 hunter('vesper','#54427a','#6d2f63','#93508a','#a87bff','#d9b8ff')
 hunter('cinder','#e8622e','#4d3436','#7a5450','#ffc04a','#ffb06a')
 hunter('sol','#f5cf5e','#cfd0e2','#9da3c4','#2f9c74','#ffe98f')
+
+# ---------- MAGE HUNTER ----------
+# Same animation rows as the sword hunters, so the game can treat both alike.
+def wizard(name,H,ROBE,TRIM,HAT,ICE,swaps={}):          # hair, robe, trim, hat, ice glow
+    m=Model(name,64); SKIN='#efbd98'; P=m.part; GOLD='#e0b45a'
+    m.joint('body','turntable',(0,0,.62)); m.joint('head','body',(0,0,.6)); m.joint('armR','body',(-.31,0,.46)); m.joint('armL','body',(.31,0,.46))
+    m.joint('legR','turntable',(-.13,0,.5)); m.joint('legL','turntable',(.13,0,.5)); m.joint('staff','armR',(0,-.03,-.42)); m.joint('cape','body',(0,.17,.5)); m.joint('skirt','body',(0,0,.06)); m.joint('hat','head',(0,.13,.47))
+    P('box','body',ROBE,(0,0,.27),(.26,.19,.29)); P('box','body',HAT,(0,-.17,.3),(.05,.05,.25)); P('box','body',GOLD,(0,-.01,.05),(.28,.21,.045))
+    P('cone','skirt',ROBE,(0,0,-.1),(.43,.39,.42)); P('ring','skirt',TRIM,(0,0,-.44),(.38,.34,.28)); P('box','skirt',HAT,(0,-.27,-.2),(.05,.03,.25),(-26,0,0))
+    P('box','cape',HAT,(0,.08,-.32),(.25,.04,.36),(12,0,0)); P('ring','body',HAT,(0,0,.55),(.24,.22,.45)); P('ball','body',ICE,(0,-.24,.52),(.06,.05,.06),glow=True)
+    P('ball','head',SKIN,(0,-.03,.24),(.34,.33,.32)); P('ball','head',H,(0,.13,.32),(.39,.33,.33))
+    for x in(-.34,.34): P('cone','head',H,(x,.15,.1),(.09,.13,.2),(180,0,0))
+    P('cone','head',H,(0,.3,-.1),(.28,.12,.46),(188,0,0))
+    for x,ry in((-.2,-26),(.02,6),(.22,28)): P('cone','head',H,(x,-.27,.44),(.12,.1,.13),(160,ry,0))
+    for x in(-.14,.14): P('box','head','#1d2a4d',(x,-.34,.2),(.055,.03,.09))
+    P('tube','hat',HAT,(0,0,.06),(.5,.44,.04),(-20,0,0)); P('ring','hat',TRIM,(0,.03,.13),(.31,.29,.32),(-20,0,0)); P('cone','hat',HAT,(0,.12,.3),(.33,.31,.27),(-24,0,0)); P('cone','hat',HAT,(.03,.3,.5),(.15,.15,.24),(-70,10,0)); P('ball','hat',ICE,(.07,.52,.55),(.08,.08,.08),glow=True); P('box','hat',GOLD,(0,-.27,.27),(.07,.03,.07),(-20,45,0))
+    for a,x in(('armR',0),('armL',0)): P('cone',a,ROBE,(0,0,-.17),(.15,.15,.26)); P('ring',a,TRIM,(0,0,-.35),(.12,.12,.28)); P('ball',a,SKIN,(0,0,-.43),(.085,.085,.085))
+    for l in('legR','legL'): P('tube',l,'#2b2a3d',(0,0,-.2),(.09,.09,.2)); P('box',l,HAT,(0,-.05,-.42),(.1,.16,.08))
+    P('tube','staff','#7b5236',(0,0,.16),(.04,.04,.78)); P('ring','staff',GOLD,(0,0,.98),(.15,.15,.2),(90,0,0)); P('cone','staff',ICE,(0,0,1.12),(.11,.11,.2),glow=True); P('cone','staff',ICE,(0,0,.86),(.11,.11,.09),(180,0,0),glow=True)
+    m.ready()
+    def st(arm,lean,side=-10,z=0): return {'armR':(arm,side,z),'staff':(-arm+lean,0,0)}      # lean: staff tip forward (+) or back (-)
+    m.anim('idle',[{**st(-30,10,-26),'armL':(-12,12,0)},{**st(-26,12,-28),'armL':(-16,14,0),'body.z':-.03,'cape':(8,0,0),'hat':(3,0,0)}])
+    def run(i,n=6): a=math.sin(i/n*2*math.pi); return {**st(-44+8*a,30,-24),'legR':(44*a,0,0),'legL':(-44*a,0,0),'armL':(34*a,14,0),'body':(-14,0,6*a),'body.z':.08*abs(math.cos(i/n*2*math.pi)),'skirt':(12+8*a,0,0),'cape':(38+12*a,0,6*a),'head':(8,0,0),'hat':(-6+4*a,0,0)}
+    m.anim('run',[run(i) for i in range(6)])
+    m.anim('atk',[{**st(-60,-34,-20),'body':(6,0,-20),'armL':(-40,20,0),'legL':(-16,0,0)},{**st(-92,48),'body':(-8,0,4),'armL':(20,24,0),'legR':(22,0,0),'legL':(-20,0,0),'cape':(24,0,0)},
+     {**st(-94,64),'body':(-13,0,12),'body.y':-.07,'armL':(34,26,0),'legR':(28,0,0),'legL':(-26,0,0),'cape':(40,0,0),'hat':(8,0,0)},{**st(-90,56),'body':(-10,0,10),'body.y':-.05,'armL':(28,24,0),'legR':(24,0,0),'legL':(-22,0,0),'cape':(30,0,0)},{**st(-60,24),'body':(-4,0,4),'armL':(8,16,0),'legR':(10,0,0),'legL':(-10,0,0)}])
+    m.anim('cast',[{**st(-70,-6),'armL':(-70,10,0),'body':(8,0,0),'body.z':-.08,'legR':(-14,-6,0),'legL':(-14,6,0)},{**st(-160,0,-4),'armL':(-140,26,0),'body':(8,0,0),'body.z':.16,'cape':(56,0,0),'skirt':(8,0,0),'head':(14,0,0),'hat':(8,0,0),'legR':(14,0,0),'legL':(22,0,0)},{**st(-78,34),'armL':(-84,8,0),'body':(-16,0,0),'body.z':.04,'cape':(64,0,0),'skirt':(-8,0,0),'legR':(20,0,0),'legL':(-18,0,0),'hat':(-8,0,0)}])
+    m.anim('dash',[{**st(-70,50),'body':(-30,0,16),'armL':(60,16,0),'legR':(46,0,0),'legL':(-36,0,0),'cape':(66,0,0),'skirt':(26,0,0),'head':(20,0,0),'body.z':-.06}])
+    m.anim('down',[{'body':(70,0,20),'body.z':-.42,'armR':(-60,-60,0),'staff':(40,80,0),'armL':(-50,60,0),'legR':(-84,-14,0),'legL':(-84,14,0),'head':(-10,0,30),'hat':(-24,0,14)}])
+    m.anim('atk2',[{**st(-60,-34,10,26),'body':(6,0,22),'armL':(-20,24,0),'legR':(-16,0,0)},{**st(-92,48,0,14),'body':(-8,0,-4),'armL':(-60,16,0),'legL':(22,0,0),'legR':(-20,0,0),'cape':(24,0,0)},
+     {**st(-94,64),'body':(-13,0,-14),'body.y':-.07,'armL':(-74,12,0),'legL':(28,0,0),'legR':(-26,0,0),'cape':(40,0,0),'hat':(8,0,0)},{**st(-90,56),'body':(-10,0,-10),'body.y':-.05,'armL':(-60,14,0),'legL':(24,0,0),'legR':(-22,0,0),'cape':(30,0,0)},{**st(-60,24),'body':(-4,0,-4),'armL':(-24,14,0),'legL':(10,0,0),'legR':(-10,0,0)}])
+    m.anim('hurt',[{**st(-40,-40,-40),'body':(26,0,-10),'body.z':-.05,'head':(20,0,12),'hat':(16,0,0),'armL':(-60,55,0),'legR':(-26,0,0),'legL':(14,0,0),'cape':(-14,0,0)}])
+    m.anim('win',[{**st(-168,0,-8),'armL':(-14,34,0),'body':(4,0,0),'head':(10,0,0),'cape':(14,0,0)},{**st(-172,0,-4),'armL':(-150,30,0),'body':(6,0,0),'body.z':.06,'head':(12,0,0),'cape':(34,0,0),'hat':(6,0,0),'legL':(24,0,0)}])
+    m.render(swaps=swaps)
+wizard('lumi','#dcecff','#3f7fd0','#eef6ff','#27468c','#9df0ff',{'2':{'#dcecff':'#ffe6f0','#3f7fd0':'#c4508f','#27468c':'#7a2560','#eef6ff':'#fff0f6'}})
 
 # ---------- GOBLIN ----------
 m=Model('goblin',64); G='#7cae4a'; P=m.part
