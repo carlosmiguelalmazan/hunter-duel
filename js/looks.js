@@ -31,7 +31,6 @@ function cast(looks){
     const id='h'+i,key=l.join();if(CAST[i]?.key===key)return;const K=KITS[l[0]],P=SWATCH.power[l[6]];CAST[i]={...K,id,kit:K.id,key,look:l,color:P[1],bg:P[2]};
     IMG[id]=paintBody(l);SHEETS[id]=HUNTER_SHEET;TINT[id+'_w']=tint(IMG[id],'#ffffff',.85);TINT[id+'_g']=tint(IMG[id],P[1],.75);TINT[id+'_c']=tint(IMG[id],'#8fdcff',.42);TINT[id+'_h']=tint(IMG[id],'#ff8a3c',.42);
     for(const n in POWERFX){delete FX['fx_'+n+'_'+id]}for(const n of K.fx){const f='fx_'+n+'_'+id;FX[f]=POWERFX[n];IMG[f]=paintPower(n,l[6])}
-    if(K.id==='sword')for(const k in SHADOWS)TINT[k+'_'+id]=tint(IMG[k],P[2],.78);
   });
 }
 const face=(c,l)=>{const x=c.getContext('2d');x.clearRect(0,0,26,26);if(loaded)x.drawImage(paintBody(l,19,l[0]&&!l[1]?5:8,26,26),0,0)};

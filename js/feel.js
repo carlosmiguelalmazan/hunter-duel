@@ -3,10 +3,11 @@
 /* 7x9 pixel letters: one number per row, 64 = leftmost pixel */
 const GLYPH={0:[62,127,99,99,99,99,99,127,62],1:[28,60,124,28,28,28,28,127,127],2:[62,127,99,7,14,28,56,127,127],3:[126,127,3,30,31,3,3,127,126],4:[15,31,59,115,99,127,127,3,3],
  5:[127,127,96,126,127,3,99,127,62],6:[62,126,96,126,127,99,99,127,62],7:[127,127,7,14,14,28,28,56,56],8:[62,127,99,62,127,99,99,127,62],9:[62,127,99,99,127,63,3,63,62],
+ B:[126,127,99,126,127,99,99,127,126],E:[127,127,96,124,124,96,96,127,127],K:[99,102,108,120,120,108,102,99,99],R:[126,127,99,99,127,126,110,103,99],
  '+':[0,28,28,127,127,127,28,28,0],A:[28,62,119,99,99,127,127,99,99],H:[99,99,99,127,127,99,99,99,99],I:[63,63,12,12,12,12,12,63,63],L:[96,96,96,96,96,96,96,127,127],
  O:[62,127,99,99,99,99,99,127,62],S:[63,127,96,126,63,3,3,127,126],T:[63,63,12,12,12,12,12,12,12]};
 /* colour of the top and the bottom of a number */
-const NUMC={n:['#ffffff','#cfc6e4'],c:['#fff6b8','#ffb52e'],me:['#ffb3aa','#ff3148'],pal:['#e8b8c4','#b0687c'],h:['#dcffc4','#4fdc76']};
+const NUMC={n:['#ffffff','#cfc6e4'],c:['#fff6b8','#ffb52e'],me:['#ffb3aa','#ff3148'],pal:['#e8b8c4','#b0687c'],h:['#dcffc4','#4fdc76'],b:['#ffffff','#7fd8ff']};
 const WORDS=new Map();
 function word(v,c){                                        // slanted, with a dark outline; painted once, then reused
   const key=c+v;let k=WORDS.get(key);if(k)return k;if(WORDS.size>300)WORDS.clear();
@@ -21,9 +22,9 @@ let talkT=0,said=[],cut=null,bursts=[],combos=[],totals=[],numN=0;          // c
 const cutEnd=()=>{const M=(F[cut.i]?.h.moves||MOVES).raise;return RULES.cut+M.wind+M.life+24},mine=i=>i===meI()||twoP(),hasCut=f=>!!RAW['cut_'+f.h.kit+f.h.look[1]];
 function clearFeel(){nums=[];bursts=[];combos=[];totals=[];cut=null;talkT=0;$('talk').hidden=true}
 function showNum([,x,y,v,kind,who,by,ult]){
-  who=N(who??-1);by=N(by??-1);v=String(v).slice(0,5);kind=kind==='c'||kind==='h'?kind:'n';
+  who=N(who??-1);by=N(by??-1);v=String(v).slice(0,5);kind=kind==='c'||kind==='h'||kind==='b'?kind:'n';
   const hurt=who>=0&&kind!=='h'&&(D||mine(who)),c=hurt?mine(who)?'me':'pal':kind;
-  nums.push({x:N(x)+(numN++*2%5-2)*9,y:N(y),v,c,s:kind==='c'?2:1,t:0});if(nums.length>60)nums.shift();
+  nums.push({x:N(x)+(numN++*2%5-2)*9,y:N(y),v,c,s:kind==='b'?3:kind==='c'?2:1,t:0});if(nums.length>60)nums.shift();
   if(kind==='h'||!F[by])return;
   const k=combos[by]??={n:0,t:0};k.n=k.t<RULES.combo?k.n+1:1;k.t=0;
   if(ult&&totals[by])totals[by].sum+=N(v);

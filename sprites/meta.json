@@ -167,48 +167,6 @@
    ]
   }
  },
- "goblin": {
-  "size": 64,
-  "foot": 45,
-  "anims": {
-   "walk": [
-    0,
-    4
-   ],
-   "atk": [
-    4,
-    3
-   ]
-  }
- },
- "wolf": {
-  "size": 64,
-  "foot": 45,
-  "anims": {
-   "walk": [
-    0,
-    4
-   ],
-   "atk": [
-    4,
-    3
-   ]
-  }
- },
- "mage": {
-  "size": 64,
-  "foot": 45,
-  "anims": {
-   "walk": [
-    0,
-    4
-   ],
-   "atk": [
-    4,
-    3
-   ]
-  }
- },
  "pillar": {
   "size": 64,
   "foot": 45,

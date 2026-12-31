@@ -4,7 +4,7 @@
    their own moves so they feel instant, and correct themselves whenever the host's state arrives. Everything travels as
    "presence" in the page's room. Player 0 is always the host; net.me is your own number. */
 const IDLIST=Object.keys(MOVES),NB=IDLIST.length,MASK=(1<<NB)-1,NEUTRAL=7<<NB|7<<NB+4,KINDLIST=Object.keys(SHOTS),VER=6,     // raise VER when both players need the same new version
- STATES=['idle','run','atk','cast','dash','hurt','down','win','hop'],MODES=['intro','play','ko','done','next','won','lost'],KINDS=[...Object.keys(SHADOWS),...Object.keys(FOES)],MOBST=['walk','wind','hit','born','hop'];
+ STATES=['idle','run','atk','cast','dash','hurt','down','win','hop'],MODES=['intro','play','ko','done','next','won','lost'],KINDS=Object.keys(FOES),MOBST=['walk','wind','hit','born','hop'];
 const R2=v=>Math.round(v*100)/100,N=v=>Number.isFinite(+v)?+v:0,oneOf=(l,i,d=0)=>l[i]??l[d];
 let room=null,roomState='loading',net=null,replaying=false,card=null,lobbyKey='',dashHeld=0;
 const cleanName=s=>String(s??'').replace(/[^\p{L}\p{N} _.\-]/gu,'').trim().slice(0,12);
@@ -51,7 +51,7 @@ function pack(){
   const n=net,ids=new Map(mobs.map((m,i)=>[m,i+4]));F.forEach((f,i)=>ids.set(f,i));
   const s=[n.q,++n.seq,n.no,simT,MODES.indexOf(mode),phaseT,round,winner,clock,stop,n.carry,n.gs.map(g=>g.ack),uid,O.arena,hs,
     F.map(f=>[R2(f.x),R2(f.y),R2(f.vx),R2(f.vy),f.dir,STATES.indexOf(f.st),f.t,f.fr,Math.max(0,IDLIST.indexOf(f.act)),R2(f.hp),R2(f.power),f.inv,f.flash,f.stun,f.combo,f.comboT,IDLIST.map(k=>f.cd[k]||0),f.done?1:0,f.actId||0,f.wins,f.id,f.slow,f.dizzy,f.pad,f.rev||0,f.over?1:0,f.off?1:0]),
-    mobs.map(m=>[KINDS.indexOf(m.k),R1(m.x),R1(m.y),m.own,R1(m.hp),m.dir,MOBST.indexOf(m.st),m.t,m.life,R1(m.kx),R1(m.ky),m.max0,R2(m.ax||0),R2(m.ay||0),m.bit?1:0,m.d.wild?-1:ids.get(m.foe)??-1,m.go===false?0:1,m.anim,m.id,...(m.d.wild?[m.dizzy,m.slow,m.act,m.n,m.wx,m.wy,m.flash]:[])]),
+    mobs.map(m=>[KINDS.indexOf(m.k),R1(m.x),R1(m.y),m.own,R1(m.hp),m.dir,MOBST.indexOf(m.st),m.t,m.life,R1(m.kx),R1(m.ky),m.max0,R2(m.ax||0),R2(m.ay||0),m.bit?1:0,m.d.wild?-1:ids.get(m.foe)??-1,m.go===false?0:1,m.anim,m.id,...(m.d.wild?[m.dizzy,m.slow,m.act,m.n,m.wx,m.wy,m.flash,R1(m.brk)]:[])]),
     shots.map(s=>[KINDLIST.indexOf(s.k),R1(s.x),R1(s.y),R2(s.vx),R2(s.vy),s.dir,s.t,s.own,[...s.seen],...(s.own<0?[s.dmg]:[])]),n.hq,n.last,n.log,n.names,
     D?[D.k,D.lv,D.n,D.room,D.wave,D.open,D.gate,D.lives,D.kills,D.time,D.wait,D.won]:0,zones.map(z=>[ZK.indexOf(z.k),I(z.x),I(z.y),I(z.r),R2(z.a),z.t,z.w,z.dmg,z.spin,z.own,I(z.sx),I(z.sy)])];
   const max=D?9000:3600;while(s[20].length&&JSON.stringify(s).length>max)s[20]=s[20].slice(4);
@@ -69,7 +69,7 @@ function unpack(s){
     Object.assign(f,{x:N(x),y:N(y),vx:N(vx),vy:N(vy),dir:N(dir)&7,st:oneOf(STATES,sti),t:N(t),fr:clamp(N(fr)|0,0,4),act:oneOf(IDLIST,act),hp:clamp(N(hp),0,RULES.hp),power:clamp(N(pw),0,100),inv:N(inv),flash:N(fl),stun:N(stn),combo:clamp(N(co)|0,0,2),comboT:N(cT),done:!!done,lands:false,actId:N(actId),wins:N(wins),id:N(id),slow:N(slow),dizzy:N(dizzy),team:D?0:i,pad:N(pad),rev:N(rev),over:!!over,off:!!off});
     IDLIST.forEach((k,j)=>{f.cd[k]=N(cd[j]);f.cdm[k]=f.h.moves[k].cd||0})});
   if(fresh){openArena();jumpCam()}else if(moved)jumpCam();
-  mobs=ms.slice(0,24).map(a=>{const k=oneOf(KINDS,a[0]),d=SHADOWS[k]||FOES[k],own=F[a[3]]?a[3]:-1,wild=!!d.wild,max=wild?D?lifeOf(k):1:d.hp;return {shadow:true,k,d,own,team:wild?1:F[own]?F[own].team:0,x:N(a[1]),y:N(a[2]),hp:N(a[4]),max,r:d.r,dir:N(a[5])&7,st:oneOf(MOBST,a[6]),t:N(a[7]),life:N(a[8]),kx:N(a[9]),ky:N(a[10]),max0:N(a[11])||1,ax:N(a[12]),ay:N(a[13]),bit:!!a[14],foeI:N(a[15]),go:!!a[16],anim:N(a[17]),id:N(a[18]),dizzy:N(a[19]),slow:N(a[20]),act:clamp(N(a[21])|0,0,(d.moves?.length||20)-1),n:N(a[22]),wx:N(a[23]),wy:N(a[24]),flash:N(a[25])}}).filter(m=>m.d.wild?D:m.own>=0);
+  mobs=ms.slice(0,24).map(a=>{const k=oneOf(KINDS,a[0]),d=FOES[k],own=F[a[3]]?a[3]:-1,wild=!!d.wild,max=wild?D?lifeOf(k):1:d.hp;return {mob:true,k,d,own,team:wild?1:F[own]?F[own].team:0,x:N(a[1]),y:N(a[2]),hp:N(a[4]),max,r:d.r,dir:N(a[5])&7,st:oneOf(MOBST,a[6]),t:N(a[7]),life:N(a[8]),kx:N(a[9]),ky:N(a[10]),max0:N(a[11])||1,ax:N(a[12]),ay:N(a[13]),bit:!!a[14],foeI:N(a[15]),go:!!a[16],anim:N(a[17]),id:N(a[18]),dizzy:N(a[19]),slow:N(a[20]),act:clamp(N(a[21])|0,0,(d.moves?.length||20)-1),n:N(a[22]),wx:N(a[23]),wy:N(a[24]),flash:N(a[25]),brk:N(a[26])}}).filter(m=>m.d.wild?D:m.own>=0);
   for(const m of mobs)m.foe=m.foeI<0?null:m.foeI<4?F[m.foeI]||null:mobs[m.foeI-4]||null;
   shots=ss.slice(0,70).filter(a=>F[a[7]]||SHOTS[KINDLIST[a[0]]]?.img).map(a=>{const k=oneOf(KINDLIST,a[0]),q=makeShot(k,SHOTS[k].img?-1:N(a[7]),N(a[1]),N(a[2]),N(a[3]),N(a[4]),N(a[5])&7,N(a[6]),a[8]);if(a[9])q.dmg=N(a[9]);return q});
   zones=D&&Array.isArray(zs)?zs.slice(0,50).map(a=>({k:oneOf(ZK,a[0]),x:N(a[1]),y:N(a[2]),r:N(a[3]),a:N(a[4]),t:N(a[5]),w:N(a[6]),dmg:N(a[7]),spin:N(a[8]),own:N(a[9]),sx:N(a[10]),sy:N(a[11])})):[];

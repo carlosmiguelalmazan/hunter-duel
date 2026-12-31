@@ -14,9 +14,9 @@ const FOES={
  wisp:{name:'Ring Wisp',hp:20,dmg:6,spd:.7,reach:160,wind:36,rest:92,r:8,ai:'shoot',shot:'star',fan:3,fly:1,keep:96},
  knight:{name:'Star Knight',hp:52,dmg:12,spd:.72,reach:32,wind:32,rest:56,r:9,ai:'sweep',radius:44,shield:1,mass:.5},
  moth:{name:'Moon Moth',hp:20,dmg:7,spd:1.0,reach:70,wind:28,rest:62,r:8,ai:'lunge',fly:1},
- queen:{name:'Queen Mycelia',title:'She was here before the roots',hp:560,dmg:12,spd:.34,reach:60,wind:40,rest:74,r:26,ai:'boss',boss:1,mass:.05,moves:['slam','bombs','brood','ring','slam','bombs']},
- kiln:{name:'The Kiln',title:'Somebody woke it up',hp:640,dmg:13,spd:.5,reach:60,wind:44,rest:70,r:24,ai:'boss',boss:1,mass:.04,moves:['pound','charge','vents','pound','charge']},
- eclipse:{name:'Eclipse Oracle',title:'It has read your last star',hp:680,dmg:13,spd:.62,reach:70,wind:38,rest:62,r:20,ai:'boss',boss:1,fly:1,mass:.05,moves:['scythe','stars','ring','step','beam','scythe']}
+ queen:{name:'Queen Mycelia',title:'She was here before the roots',hp:640,dmg:12,spd:.34,reach:60,wind:40,rest:74,r:26,ai:'boss',boss:1,mass:.05,moves:['slam','bombs','brood','ring','slam','bombs']},
+ kiln:{name:'The Kiln',title:'Somebody woke it up',hp:740,dmg:13,spd:.5,reach:60,wind:44,rest:70,r:24,ai:'boss',boss:1,mass:.04,moves:['pound','charge','vents','pound','charge']},
+ eclipse:{name:'Eclipse Oracle',title:'It has read your last star',hp:780,dmg:13,spd:.62,reach:70,wind:38,rest:62,r:20,ai:'boss',boss:1,fly:1,mass:.05,moves:['scythe','stars','ring','step','beam','scythe']}
 };
 for(const k in FOES)FOES[k].wild=1;
 /* waves: for each room, groups of [monster, how many]; more players add more monsters. The last room holds the boss. */
@@ -91,13 +91,22 @@ function goTo(m,o,s,turn=0){
 }
 
 /* ---------- monsters ---------- */
+/* the break bar of a boss: hits wear it down, heavy hits and stuns faster; when it is empty the boss lies open for a while */
+const barOf=k=>FOES[k].boss?Math.round(lifeOf(k)*RULES.breakBar):0,broken=m=>!!m.d.boss&&m.brk<=0;
+function breakBoss(m){
+  m.brk=0;m.dizzy=RULES.breakLast;m.st='walk';m.t=50;calmDown(m);addFx('fx_smash',m.x,m.y,{s:1.6});num(m.x,m.y-28,'BREAK','b');snd('break');quake(16);if(!net&&!calm)stop=10;
+}
 function spawn(k,x,y,t=34){
-  const d=FOES[k],hp=lifeOf(k),m={id:++uid,shadow:true,k,d,x,y,team:1,own:-1,hp,max:hp,r:d.r,dir:0,st:'born',t,life:1e6,anim:uid*5%40,kx:0,ky:0,ax:0,ay:0,wx:0,wy:0,flash:0,max0:t,act:0,n:0,dizzy:0,slow:0,bit:false,go:false};mobs.push(m);return m;
+  const d=FOES[k],hp=lifeOf(k),m={id:++uid,mob:true,k,d,x,y,team:1,own:-1,hp,max:hp,r:d.r,dir:0,st:'born',t,life:1e6,anim:uid*5%40,kx:0,ky:0,ax:0,ay:0,wx:0,wy:0,flash:0,max0:t,act:0,n:0,dizzy:0,slow:0,bit:false,go:false,brk:barOf(k)};mobs.push(m);return m;
 }
 const calmDown=m=>{zones=zones.filter(z=>z.own!==m.id||z.t>=z.w&&z.k!=='beam')};       // an interrupted monster takes its warnings back
-function stagger(m,{stuck,stun,heavy,slow}){               // what a hunter's hit does to a monster, besides damage
+function stagger(m,{stuck,stun,heavy,slow,dmg}){               // what a hunter's hit does to a monster, besides damage
   if(slow)m.slow=slow;if(m.st==='born')return;
-  if(m.d.boss){if(stuck&&m.st==='walk')m.dizzy=Math.max(m.dizzy,Math.round(stuck*.35));return}
+  if(m.d.boss){
+    if(broken(m)||m.hp<=0)return;
+    m.brk-=dmg*(heavy?1.5:1)+(stuck?barOf(m.k)*.2:0);if(m.brk<=0){breakBoss(m);return}
+    if(stuck&&m.st==='walk')m.dizzy=Math.max(m.dizzy,Math.round(stuck*.35));return
+  }
   if(stuck){m.dizzy=stuck;m.st='walk';m.t=20;calmDown(m)}else if(heavy&&stun&&m.st!=='hit'){m.st='walk';m.t=Math.max(m.t,24);calmDown(m)}
 }
 function beaten(m,fell){
@@ -142,7 +151,7 @@ function stepFoe(m){
   if(flung&&!d.fly&&!d.boss){keepIn(m,m.r,true);if(edgeDist(m.x,m.y)<-5){m.hp=0;beaten(m,true)}return}      // knocked over the edge
   if(m.st==='hop'){const p=MAP.pads?.[m.act];m.t--;if(!p||m.t<=0){m.st='walk';m.t=20;m.act=0;m.wx=0}else{const k=1-m.t/HOP;m.x=p.x+(p.tx-p.x)*k;m.y=p.y+(p.ty-p.y)*k}return}
   if(mode==='play'){
-    if(m.dizzy>0)m.dizzy--;
+    if(m.dizzy>0){if(!--m.dizzy&&broken(m))m.brk=barOf(m.k)}
     else if(m.st==='born'){if(--m.t<=0){m.st='walk';m.t=d.boss?50:14+m.id*7%30}}
     else{
       const o=nearest(m,foes(1));if(o)d.boss?stepBoss(m,o):stepWild(m,o,d);
@@ -286,7 +295,7 @@ function drawFoe(o){
   if(o.st==='born')cx.globalAlpha=clamp(1.3-o.t/o.max0*1.6,0,1);
   const lit=o.flash>2;sprite(o.k,row,o.dir,o.x+jig,o.y+up,lit&&!o.d.boss?TINT[o.k+'_w']:o.slow>0?TINT[o.k+(CAST.some(h=>h.kit==='mage')?'_h':'_c')]:o.st==='wind'&&o.t%8<4&&!big?TINT[o.k+'_r']:null);if(lit&&o.d.boss){cx.globalAlpha*=.4;sprite(o.k,row,o.dir,o.x+jig,o.y+up,TINT[o.k+'_w'])}cx.globalAlpha=1;
   const top=o.y-(big?100:38);
-  if(o.dizzy>0)stars(o.x,top+4,big?22:12);
+  if(o.dizzy>0)stars(o.x,top+4,big?22:12);if(broken(o))rim(o.x,o.y,o.r*1.5+3*Math.sin(tick*.2),'#9fe6ff',.8);
   if(!big&&o.hp<o.max&&o.hp>0){const w=20,x=Math.round(o.x-w/2),y=Math.round(top-4);cx.fillStyle='#17111f';cx.fillRect(x-1,y-1,w+2,4);cx.fillStyle='#ff5a70';cx.fillRect(x,y,Math.max(1,Math.round(w*o.hp/o.max)),2)}
   if(o.st==='wind'&&!big){const x=Math.round(o.x),y=Math.round(top-14);cx.fillStyle='#17111f';cx.fillRect(x-2,y-1,5,11);cx.fillStyle='#ffdf7a';cx.fillRect(x-1,y,3,6);cx.fillRect(x-1,y+7,3,2)}
 }
@@ -310,7 +319,7 @@ let runKey='';
 function runHud(){
   const el=$('party').children,ord=($('party').dataset.o||'').split(',');if(el.length!==F.length)return;
   ord.forEach((i,n)=>{const f=F[i],e=el[n],q=s=>e.querySelector(s);q('.hp').style.transform=`scaleX(${f.hp/RULES.hp})`;q('.lag').style.transform=`scaleX(${f.lag/RULES.hp})`;e.classList.toggle('out',f.hp<=0);if(e.hidden!==f.off)e.hidden=f.off;const p=q('.pow i');if(p){p.style.transform=`scaleX(${f.power/100})`;p.parentNode.classList.toggle('full',f.power>=100)}});
-  const b=mobs.find(m=>m.d.boss);if($('boss').hidden!==!b)$('boss').hidden=!b;if(b){$('boss').querySelector('p').textContent=b.d.name;$('boss').querySelector('.hp').style.transform=`scaleX(${Math.max(0,b.hp/b.max)})`}
+  const b=mobs.find(m=>m.d.boss);if($('boss').hidden!==!b)$('boss').hidden=!b;if(b){const e=$('boss').querySelector('.brk'),down=broken(b);$('boss').querySelector('p').textContent=b.d.name;e.classList.toggle('open',down);e.firstChild.style.transform=`scaleX(${down?b.dizzy/RULES.breakLast:b.brk/barOf(b.k)})`;$('boss').querySelector('.hp').style.transform=`scaleX(${Math.max(0,b.hp/b.max)})`}
   const R=DUNGEONS[D.k].rooms[D.room],left=wildOnes().length,key=[D.room,D.wave,D.open,left,D.lives,D.n].join();if(key===runKey)return;runKey=key;
   $('prog').innerHTML=`<div class="dots">${DUNGEONS[D.k].rooms.map((_,i)=>`<b class="${i<D.room?'w':i===D.room?'on':''}"></b>`).join('')}</div><span>${D.open?'Go to the gate':!R.waves?'':`Wave ${Math.max(1,D.wave)}/${R.waves.length}${D.wave&&left?` · ${left} left`:''}`}</span><small>${D.lives?'1 second wind':'No second wind'}</small>`;
 }

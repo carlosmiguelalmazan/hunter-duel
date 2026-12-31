@@ -66,11 +66,12 @@ button:focus-visible{outline:4px solid #fff;outline-offset:-4px}input:focus-visi
 #how{display:grid;gap:8px;justify-items:center;min-width:0}
 #prog{text-align:center;background:var(--ink);padding:8px 16px 9px;line-height:1;font-size:24px;white-space:nowrap}#prog span:not(:empty){display:block;margin-top:5px}#prog small{display:block;font-size:20px;color:var(--soft);margin-top:4px}.dots{display:flex;gap:6px;justify-content:center;align-items:center;height:16px}.dots b{width:20px;height:12px;background:#4a3d60}.dots b:last-child{height:18px}.dots .w{background:#5fe3cb}.dots .on{background:var(--gold)}
 #boss{width:min(560px,100%);text-align:center}#boss p{font-size:32px;line-height:1;margin-bottom:3px;text-shadow:0 3px 0 var(--ink),0 0 8px var(--ink)}#boss .bar{height:22px}#boss .hp{background:var(--red);box-shadow:inset 0 -6px 0 #0004}
+#boss .brk{height:13px;margin:0 12%;background:#2a2440;border:solid var(--ink);border-width:0 4px 4px;position:relative;overflow:hidden}#boss .brk i{position:absolute;inset:0;background:#9fe6ff}#boss .brk.open i{background:var(--gold)}
 .dun #shout{top:36%}#tools #pause{display:inline-flex;width:auto;white-space:nowrap;align-items:center;justify-content:center;gap:7px}
 @media(max-width:1000px){#dun{grid-template-columns:240px minmax(0,1fr)}.mate.me{width:240px;grid-template-columns:52px minmax(0,1fr)}.mate.me .face{width:52px;height:52px}.mate{width:180px}}
 @media(max-height:480px),(max-width:640px){#dun{grid-template-columns:168px minmax(0,1fr);gap:8px;inset:7px 14px auto}.mate{width:128px;grid-template-columns:28px minmax(0,1fr);gap:5px}.mate .face{width:28px;height:28px;border-width:2px}.mate p{font-size:18px;height:16px}.mate .bar{height:11px;border-width:2px}.mate .bar .hp{box-shadow:none}#party{gap:4px}
  .mate.me{width:168px;grid-template-columns:42px minmax(0,1fr);gap:6px}.mate.me .face{width:42px;height:42px;border-width:3px}.mate.me p{font-size:21px;height:19px}.mate.me .bar{height:16px;border-width:3px}.mate.me .pow{height:9px;border-width:2px}
- #prog{font-size:20px;padding:5px 10px 6px}#prog small{font-size:17px;margin-top:2px}#prog span:not(:empty){margin-top:2px}.dots{height:12px;gap:4px}.dots b{width:14px;height:8px}.dots b:last-child{height:12px}#how{gap:4px}#boss p{font-size:22px;margin:0}#boss .bar{height:15px;border-width:3px}#boss .hp{box-shadow:none}}
+ #prog{font-size:20px;padding:5px 10px 6px}#prog small{font-size:17px;margin-top:2px}#prog span:not(:empty){margin-top:2px}.dots{height:12px;gap:4px}.dots b{width:14px;height:8px}.dots b:last-child{height:12px}#how{gap:4px}#boss p{font-size:22px;margin:0}#boss .bar{height:15px;border-width:3px}#boss .hp{box-shadow:none}#boss .brk{height:9px;border-width:0 3px 3px}}
 @media(max-width:480px){#dun{grid-template-columns:150px minmax(0,1fr);inset:8px 8px auto}.mate.me{width:150px}.mate{width:120px}}
 /* lobby: the chosen place is drawn live behind it (menuScene in game.js), the players stand in front */
 #menu{position:absolute;inset:0;display:grid;grid-template-rows:auto auto minmax(150px,1fr) auto auto;overflow:auto;background:linear-gradient(#17111fb8,#17111f4d 34%,#17111f33 60%,#17111fc4 82%);--panel:color-mix(in srgb,var(--bbg) 30%,var(--ink));--wide:1180px}
@@ -201,7 +202,7 @@ input{width:100%;height:52px;border:0;border-radius:0;background:var(--bone);col
   <div id="clock">60</div>
   <div id="s1" class="side"><canvas class="face" width="26" height="26" aria-hidden="true"></canvas><div><p><span class="nm"></span><span class="pips"></span></p><div class="bar"><i class="lag"></i><i class="hp"></i></div><div class="pow"><i></i></div></div></div>
  </div>
- <div id="dun" hidden><div id="party"></div><div id="how"><div id="prog"></div><div id="boss" hidden><p></p><div class="bar"><i class="hp"></i></div></div></div></div>
+ <div id="dun" hidden><div id="party"></div><div id="how"><div id="prog"></div><div id="boss" hidden><p></p><div class="bar"><i class="hp"></i></div><div class="brk"><i></i></div></div></div></div>
  <div id="shout" role="status"></div>
  <div id="talk" hidden></div>
  <div id="k1" class="acts" hidden></div>

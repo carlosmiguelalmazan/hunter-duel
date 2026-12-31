@@ -11,7 +11,7 @@ Open `index.html` in a browser to play. Nothing to install, and dungeons alone a
 | Sleeping Forge | On gears, a wrench and a face made of machines | Moving belts, flame vents | The Kiln |
 | Starfall Observatory | On a moon, a ringed planet and a star map | Star gates, planets that circle the room | Eclipse Oracle |
 
-Each dungeon has four rooms and a boss room, on Easy, Normal or Hard. Beat every wave, then walk into the gate. Red areas on the floor show where a monster is about to strike; dodge or dash out. Hearts heal.
+Each dungeon has four rooms and a boss room, on Easy, Normal or Hard. Beat every wave, then walk into the gate. Under a boss's health is its break bar: hits wear it down, heavy hits and stuns faster. When it is empty the boss is helpless for 3.5 seconds and takes 1.5 times the damage; then the bar fills up again (`breakBar`, `breakLast` and `breakTimes` in `RULES`). Red areas on the floor show where a monster is about to strike; dodge or dash out. Hearts heal.
 
 **Falling:** a fallen party member gets up when a friend stands beside them for a moment. If everybody is down, one second wind per run brings the party back; alone, you get it too. More players means more and tougher monsters. Your best time for each dungeon and difficulty is saved in your browser.
 
@@ -69,7 +69,7 @@ P or Esc pauses. Online it offers to leave instead, and the fight keeps going.
 |---|---|---|---|
 | Attack | Right dagger, left dagger, then both at once, up close | Three bolts of fire, the third is bigger | Three quick arrows, the third hits harder |
 | Skill 1 | Blade Wave | Flame Volley: five fireballs wait around the mage, then chase the rival and slow them | Triple Shot: three arrows in a fan |
-| Skill 2 | Quake around you | Falling Lance: a burning spear falls where the rival stands | Snare Trap: waits on the floor, hurts and slows; two at a time |
+| Skill 2 | Blade Storm: daggers fly around you | Falling Lance: a burning spear falls where the rival stands | Snare Trap: waits on the floor, hurts and slows; two at a time |
 | Full power | Thousand Cuts: vanish, appear behind the enemy, and every cut bursts at once | Burning World: a ring of fire closes in around the enemy, then everything burns | Dragonfall: a circle follows the enemy while arrows rain down, then a dragon arrow falls |
 | Stun | Stun Strike, up close | Fire Cage, a short-range shot | Shock Arrow, a short-range shot |
 | Dash | Dash | Ember Step: vanish and reappear further on | Leap Shot: jump and shoot an arrow |
@@ -101,5 +101,5 @@ Finished runs are saved in one function, `saveRun()`. That is the place to conne
 ## Swapping a skill effect
 Frames run left to right. Sheets with directions have 8 rows, one per direction; `fx_slash` has 16 (8 directions, then the return swing).
 
-- `fx_hit`, `fx_victory`, `fx_shadow`, `fx_bolt`, `fx_stun`: put the new PNG in `sprites/`, then update `n` (frame count), `t` (ticks per frame) and `c` (frame size) under `FX` in `js/data.js`.
+- `fx_hit`, `fx_victory`, `fx_shadow`, `fx_stun`: put the new PNG in `sprites/`, then update `n` (frame count), `t` (ticks per frame) and `c` (frame size) under `FX` in `js/data.js`.
 - The others take on the player's power colour. Draw them in only these four colours, light to dark: `#ffffff`, `#c9fff0`, `#5fe3cb`, `#2a8f96`. Save over the PNG in `sprites/`, run `python blender/pack_art.py`, and update the same numbers under `POWERFX`.

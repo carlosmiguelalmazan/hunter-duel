@@ -26,11 +26,6 @@ def crescent(d,prog,r0,w,span,fade,rev=False):
     return np.where(inside,(e**.6)*(.35+.65*np.clip(t,0,1))*fade,0)
 # rows 0-7: swing left to right, rows 8-15: the return swing
 pal=MINT; sheet('fx_slash',[[paint(crescent(d%8,p,36,w,1.75,f,d>7),pal) for p,w,f in((.3,8,1),(.65,13,1),(1,14,1),(1,10,.8),(1,6,.6),(1,3,.45))] for d in range(16)])
-def wave(d,i,pal):
-    a=np.pi/4*d; u=np.array([np.sin(a),np.cos(a)*.78]); u/=np.hypot(*u); f=X*u[0]+Y*u[1]; s=X*-u[1]+Y*u[0]
-    arc=f-(12-(s/22)**2*18); th=9-np.abs(s)*.3+i%2; v=np.where((arc<0)&(arc>-th)&(np.abs(s)<26),1-(-arc)/th*.75,0)
-    tail=np.where((f<4)&(f>-26-i*3)&(np.abs(s)<18)&(NOISE*1.0>.80)&(np.sin(s*1.3+i)>0),.45,0); return paint(np.maximum(v,tail),pal)
-sheet('fx_wave',[[wave(d,i,pal) for i in range(3)] for d in range(8)])
 def nova(i,n,pal,spikes):
     p=(i+1)/n; r=np.hypot(X,Y/.62); a=np.arctan2(Y/.62,X); R=46*p**.6; w=11*(1-p)+2
     v=np.clip(1-np.abs(r-R)/w,0,1)*(1.15-p*.6)
@@ -55,9 +50,6 @@ def rise(i):
         q=(p*1.1+rng3[k,2]*.35); x=(rng3[k,0]-.5)*34+np.sin(q*7+k)*5; y=30-q*58*rng3[k,1]-4; R=(5+7*rng3[k,1])*np.sin(np.pi*min(1,q)); v=np.maximum(v,np.clip(1.15-np.hypot(X-x,Y-y)/(R+.1),0,1)*.95 if R>.5 else 0)
     r=np.hypot(X,(Y-32)/.45); return paint(np.maximum(v,np.clip(1-np.abs(r-22)/3,0,1)*(1-p)),LILA)
 rng3=np.random.default_rng(5).random((16,3)); sheet('fx_shadow',[[rise(i) for i in range(8)]])
-def bolt(i):
-    r=np.hypot(X,Y); a=np.arctan2(Y,X); return paint(np.clip(1.25-r/(9+1.6*np.sin(a*5+i*1.6)),0,1),LILA)
-sheet('fx_bolt',[[bolt(i) for i in range(4)]])
 
 # ---------- SHARED ----------
 def spin(d):
@@ -240,3 +232,94 @@ def scorch(i):                  # burning patch, flat on the floor
         for k in range(12): A=k*np.pi/6+.2; m=27 if k%2 else 24; v=most(v,lick(np.sin(A)*m*.62+3-Y,X-np.cos(A)*m,([13,20][k%2]+4*np.sin(i*2+k*2.3))*z,5.6*z**.6,i*1.7+k,2.5))
     return over(o,paint(most(v,dots([((b-.5)*56,(c-.5)*26-(4+22*((i/8+d)%1)),.7+d*.8) for b,c,d in rng6],.68-p*.2) if i else v),MINT))
 sheet('fx_scorch',[[scorch(i) for i in range(8)]])
+
+# ---------- ASSASSIN (daggers and shadow smoke; x,y may also be the f,s of spin) ----------
+def taper(x,y,a,b,w,w2=0,top=1.05):   # stroke from a to b that narrows from w to w2: bright heart, dark rim
+    dx,dy=b[0]-a[0],b[1]-a[1]; t=np.clip(((x-a[0])*dx+(y-a[1])*dy)/(dx*dx+dy*dy+.01),0,1); r=np.hypot(x-a[0]-t*dx,y-a[1]-t*dy)/(w+(w2-w)*t+.01); return np.where(r<1,top-r**1.5*.8,0)
+def fade(o,k): o[...,3]=o[...,3]*k; return o
+def dagger(o,x,y,a,L):          # small dagger with its guard at x,y, pointing along angle a
+    c,s=np.cos(a),np.sin(a); f,w=(X-x)*c+(Y-y)*s,np.abs(-(X-x)*s+(Y-y)*c); h=min(2.9,L*.24)*np.clip((L-f)/L*1.7,0,1)
+    body=lambda e:((f>=0)&(f<L+e)&(w<h+e))|((np.abs(f)<1.3+e)&(w<L*.32+e))|((f<0)&(f>-L*.42-e)&(w<1.1+e)); v=np.where(f>1.3,np.where(-(X-x)*s+(Y-y)*c<.3,1,.75),.5)
+    return over(o,paint(np.where(body(0),v,np.where(body(1.1),.24,0)),MINT))
+def wave(d,i):                  # two crossed blades, bowed forwards, with speed lines behind
+    f,s=spin(d); o=paint(most(*[taper(f,s,(b-4,x),(b-15-(k*5+i*7)%12,x),1.7,.3,.72) for k,(x,b) in enumerate(((-19,-4),(-11,2),(-4,-3),(4,0),(12,1),(19,-5)))]),MINT)
+    for q in(1,-1): e=7+q*s*.6-(s/26)**2*12-f; w=(6.4+i%2*.8)*np.clip(1-(s/27)**2,0,1)**.8; o=over(o,paint(np.where((e>0)&(e<w),1.12-e/(w+.01)*.95,np.where((e>-1.1)&(e<=0)&(w>1),.24,0)),MINT))
+    return o
+sheet('fx_wave',[[wave(d,i) for i in range(3)] for d in range(8)])
+def whirl(i):                   # six daggers on two rings race round the caster, then fly apart
+    R=[16,28,37,41,41,41,40,41][i]; p=max(0,i-4)/3; r=np.hypot(X,Y/.7); a=np.arctan2(Y/.7,X); v=np.zeros((N,N)); D=[]
+    for k in range(6):
+        A=k*np.pi/3+i*np.pi*2/9; m=R*(1-.24*(k%2)*(1-p)); t=((A-a)%(2*np.pi))/(1.25-p*.5); e=np.abs(r-m*(1-t*[.3,.22,.12,.05,0,0,0,0][i]))/(4.2*(1-p*.5)*np.clip(1-t,0,1)**.8+.01); v=most(v,np.where((t<1)&(e<1),(.8-p*.3)*(1-t*.55)-e**2*.3,0)); D.append((np.cos(A)*m,np.sin(A)*m*.7,np.arctan2(np.cos(A)*.7,-np.sin(A))-p*.9))
+    o=fade(paint(burn(v,p*.6),MINT),1-p*.4)
+    for x,y,b in D: o=dagger(o,x,y,b,[8,12,14,14,14,12,10,7][i])
+    return over(o,paint(dots([(x*.8+np.sin(k*5+n*9)*5,y*.8+np.cos(k*7+n*4)*5,1.5-p*.7) for k,(x,y,b) in enumerate(D) for n in range(2)],.66),MINT)) if p else o
+sheet('fx_whirl',[[whirl(i) for i in range(8)]])
+rng12=np.random.default_rng(51).random((10,3))
+def pierce(d,i):                # stab: one long spike, a flash at its point, then shards
+    f,s=spin(d); a,b=[(0,24),(0,38),(2,41),(16,41),(29,41),(40,41)][i]; h=[4,5,4.6,3.2,1.8,0][i]*np.clip((f-a)/8,0,1)**.7*np.clip((b-f)/(b-a)*1.2,0,1)**.8; e=np.abs(s)/(h+.01)
+    v=np.where((e<1)&(h>.3),1.12-e**1.8*.95,0)
+    if i<4: v=most(v,*[taper(f,s,(b*.62-n*8,q*(6+n*3.5)),(a-1+n*2,q*(6+n*3.5)),1.7,.3,.72-n*.12) for q in(1,-1) for n in range(2) if b*.62-n*8>a+4])
+    if i>2: g=(i-2)/3; v=most(v,*[taper(f,s,(40-c*16-g*4,q*(3+9*g)*(.5+b)),(40-c*16-g*4+7*(1.2-g),q*(3+9*g)*(.5+b)*1.45),2.6-g,.3,1.05-g*.35) for k,(b,c,_) in enumerate(rng12[:8]) for q in[k%2*2-1]])
+    if 0<i<4: z=[0,14,20,13][i]; v=most(v,1.45-(np.abs((f-[0,34,36,37][i])/z*(1.9 if i==2 else 1.2))**.55+np.abs(s/z)**.55)*1.4)
+    return paint(v,MINT)
+sheet('fx_pierce',[[pierce(d,i) for i in range(6)] for d in range(8)])
+rng13=np.random.default_rng(53).random((11,3))
+def smoke(i):                   # low curling smoke at the feet that tears into wisps
+    g=[.55,.85,1,1.1,1.2,1.3][i]; p=max(0,i-1)/4; o=np.zeros((N,N,4),np.uint8)
+    for k,(a,b,c) in enumerate(rng13):
+        u=(k*4%11)/5-1; z=(5+3.4*a)*[.8,1,1,.92,.8,.62][i]; q=1 if k%2 else -1; x,y=u*15*g,22-z-(1-u*u)*(k%3)*5.5*g-p*8*(.3+c); r=np.hypot(X-x,Y-y); A=np.arctan2(Y-y,(X-x)*q); e=r/z
+        v=np.where(e<1,.66-(Y-y+(X-x)*.4)/z*.2,0); v=np.where((np.cos(A-r*.75+i*.8+k)>.55)&(e>.2)&(e<1),.3,v); v=np.where(e>.8,np.minimum(v,.22),v); v=np.where(np.hypot(X-x+q*z*.5,Y-y-z*.3)<z*p*.95,0,v)
+        o=over(o,paint(v,MINT))
+    return fade(o,1-p*.35)
+sheet('fx_smoke',[[smoke(i) for i in range(6)]])
+
+# ---------- ARCHER (wind, feathers, lightning) ----------
+def quill(f,s,L,z=1,rim=1.1):   # arrow of half length L: head, shaft, two swept feathers
+    w=np.abs(s); body=lambda e:((f>-L+2-e)&(f<L-6)&(w<1.2*z+e))|((f>L-11*z-e)&(f<L+e)&(w<(L-f)*.46+e))|((f>-L-e)&(f<-L+11*z+e)&(np.abs(w-(-L+11*z-f)*.38-.8)<1.6*z+e)&(w<5*z+e))
+    return paint(np.where(body(0),np.where(f>L-11*z,np.where(s<.5,1,.75),np.where(w<1.2*z,.97,.74)),np.where(body(rim),.24,0)),MINT)
+def gale(d,i):                  # strong arrow: a ribbon of wind winds round the shaft
+    f,s=spin(d); q=f*.21-i*2*np.pi/3; g=np.clip((f+33)/14,0,1)*np.clip((15-f)/8,0,1); e=np.abs(s-np.sin(q)*(11-5*np.clip((f+33)/48,0,1)))/(4*g+.01); v=np.where((g>.12)&(e<1),.95-e**2*.65,0); front=np.cos(q)>0
+    o=over(over(paint(np.where(front,0,v*.6),MINT),quill(f,s,22,1.1)),paint(np.where(front,v,0),MINT))
+    e=28-s*s*.09-f; return over(o,paint(np.where((e>0)&(e<3.4)&(np.abs(s)<10),1.02-e*.12-np.abs(s)*.05,0),MINT))
+sheet('fx_gale',[[gale(d,i) for i in range(3)] for d in range(8)])
+def wing(d,i):                  # slim arrow with two small wings of light
+    f,s=spin(d); w=np.abs(s); z=[0,1.5,-1.5][i]; o=np.zeros((N,N,4),np.uint8)
+    for a,b,h,t in(((-3,5),(-18,11+z),2.6,.6),((0,5),(-13,16+z),3,.8),((3,4),(-6,19+z),3.3,1.05)): o=over(o,paint(taper(f,w,a,b,h,.7,t),MINT))
+    return over(o,quill(f,s,17,.75))
+sheet('fx_wing',[[wing(d,i) for i in range(3)] for d in range(8)])
+def jolt(d,i):                  # stun arrow: lightning jumps along the shaft
+    f,s=spin(d); g=np.random.default_rng(55+i).random((2,5,2)); v=np.zeros((N,N)); r=np.hypot(f-14,s)
+    for h in(0,1):
+        P=[(10-k*8-h*2+g[h,k,0]*3,(1 if (k+h)%2 else -1)*(8+4.5*g[h,k,1])) for k in range(5)][:4+h*(i%2)]; P=[P[0]]+[c for a,b in zip(P,P[1:]) for c in(((a[0]+b[0])/2-2.5,(a[1]+b[1])/2),((a[0]+b[0])/2+2.5,(a[1]+b[1])/2),b)]
+        if h: P=P[2:]
+        v=most(v,*[taper(f,s,a,b,1.7,1.4,1.05) for a,b in zip(P,P[1:])],taper(f,s,P[-1],(P[-1][0]-6,P[-1][1]*1.35),1.7,.3,.9),taper(f,s,P[0],(P[0][0]+6,P[0][1]*1.4),1.7,.3,.9))
+    o=over(fade(paint(np.where(r<8.5+i%2,.3,0),MINT),.45),paint(v,MINT)); o=over(o,quill(f,s,20)); return over(o,paint(1.4-(np.abs((f-14)/[13,10,15][i])**.6+np.abs(s/[15,12,17][i])**.6)*1.4,MINT))
+sheet('fx_shock',[[jolt(d,i) for i in range(3)] for d in range(8)])
+def horn(a,c,b,w,g=1):          # curved thorn from a to b, bent towards c, grown to share g
+    return most(*[ball(*[(1-t)**2*a[n]+2*t*(1-t)*c[n]+t*t*b[n] for n in(0,1)],w*(1-t/g)**.55+.5)*1.25 for t in np.linspace(0,g,30)])
+rng14=np.random.default_rng(57).random((14,3))
+def snare(i):                   # the trap springs: flash on the floor, toothed jaws shoot up and lock over the middle
+    g=[0,.45,.85,1,1,1,1,1][i]; shut=[0,0,.25,.7,1,1,1,1][i]; p=max(0,i-5)/2; v=ring(22+[0,2,2,1,0,0,0,0][i],[6,5,4,3.4,3,3,2.6,2][i],14,.6)*[1.4,1.2,1,.8,.7,.6,.5,.35][i]; o=paint(v,MINT)
+    if i<2: o=over(o,paint(star4(0,14,[30,20][i],0,.6)*1.2,MINT))
+    if g:
+        for q in(1,-1):
+            m=1-shut; A,B,D=(21,16),(34+m*3,-6),(m*24-1,-23+p*6); at=lambda t:[(1-t)**2*A[n]+2*t*(1-t)*B[n]+t*t*D[n] for n in(0,1)]; v=horn((q*A[0],A[1]),(q*B[0],B[1]),(q*D[0],D[1]),5.4,g)
+            for t,L in((.16,10),(.4,11),(.64,9)):
+                if t<g: x,y=at(t); v=most(v,taper(X*q,Y,(x,y),(x-L,y-3+t*12),3.4*min(1,g*1.2),.4,1.15))
+            o=over(o,paint(burn(v,[0,0,0,0,0,0,.4,.55][i]),MINT))
+    if i==4: o=over(o,paint(star4(0,-21,14,0,.6)*1.2,MINT))
+    if i>5: o=over(o,paint(dots([((a-.5)*46,-14+b*30+p*8,1+c*1.2) for a,b,c in rng14],.6),MINT))
+    return o
+sheet('fx_snare',[[snare(i) for i in range(8)]])
+def feather(o,x,y,a,L):         # little feather, quill end at x,y
+    c,s=np.cos(a),np.sin(a); f,w=((X-x)*c+(Y-y)*s)/L,(-(X-x)*s+(Y-y)*c)/L; b=.24*np.sin(np.pi*np.clip(f,0,1)**.7)*(1-.45*((f>.42)&(f<.52)))+.02; e=np.abs(w-f*f*.2)/b; return over(o,paint(np.where((f>-.3)&(f<1)&(np.abs(w-f*f*.2)<np.maximum(b,.06)),np.where(e<.3,1,np.where(e>.72,.28,.72)),0),MINT))
+rng15=np.random.default_rng(59).random(6)
+def gust(i):                    # take-off: wind swirls flat on the floor (Y=14) and throws feathers up
+    p=i/5; R=[11,19,25,28,30,31][i]; r=np.hypot(X,(Y-14)/.5); a=np.arctan2((Y-14)/.5,X); v=np.zeros((N,N))
+    for k in range(3):
+        for m,w in((1,5.6),(.62,3.8)): t=((k*2.094+i*.75+m*2-a)%(2*np.pi))/2.5; e=np.abs(r-R*m*(1+.22*t))/(w*(1-p*.55)*np.clip(1-t,0,1)**.7*np.clip(t*9,0,1)**.5+.01); v=most(v,np.where((t<1)&(e<1),(1.05-p*.45)*(1-t*.5)-e**2*.4,0))
+    o=fade(paint(burn(v,[0,0,0,.2,.36,.48][i]),MINT),1-p*.35)
+    if i:
+        for k,c in enumerate(rng15): x=(k-2.5)*(4+9*p**.7); o=feather(o,x,12-np.sin(np.pi*min(.75,p*.8))*(24+20*(k*3%5)/4),-1.57+(k-2.5)*.22+p*(.9 if k%2 else -.9),(14+3*c)*(1-p*.25))
+    return o
+sheet('fx_gust',[[gust(i) for i in range(6)]])

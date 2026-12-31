@@ -166,52 +166,6 @@ def archer(name,look):
     m.render()
 for i,l in enumerate(('feather','ponytail','hood','long')): archer(f'archer{i}',l)
 
-# ---------- GOBLIN ----------
-m=Model('goblin',64); G='#7cae4a'; P=m.part
-m.joint('body','turntable',(0,0,.42)); m.joint('head','body',(0,-.04,.46)); m.joint('armR','body',(-.33,0,.36)); m.joint('armL','body',(.33,0,.36)); m.joint('legR','turntable',(-.16,0,.42)); m.joint('legL','turntable',(.16,0,.42)); m.joint('club','armR',(0,0,-.38))
-P('ball','body',G,(0,0,.2),(.31,.27,.31)); P('box','body','#7d4f34',(0,0,.02),(.31,.28,.14)); P('box','body','#a8794a',(.02,-.02,.25),(.1,.29,.3),(0,28,0))
-P('ball','head',G,(0,0,.18),(.36,.32,.28)); P('cone','head',G,(-.47,.03,.24),(.11,.07,.26),(0,-78,0)); P('cone','head',G,(.47,.03,.24),(.11,.07,.26),(0,78,0)); P('cone','head','#5f8c3a',(0,-.36,.13),(.07,.07,.14),(100,0,0))
-for x in(-.15,.15): P('box','head','#ffd84a',(x,-.3,.22),(.065,.03,.05),glow=True)
-P('box','head','#f4ecd2',(-.1,-.31,.02),(.03,.03,.06)); P('box','head','#f4ecd2',(.1,-.31,.02),(.03,.03,.06))
-for s in('armR','armL'): P('tube',s,G,(0,0,-.17),(.09,.09,.19)); P('ball',s,'#5f8c3a',(0,0,-.37),(.11,.11,.1))
-for s in('legR','legL'): P('tube',s,G,(0,0,-.2),(.1,.1,.18)); P('box',s,'#5f8c3a',(0,-.07,-.36),(.12,.19,.06))
-P('cone','club','#8a5a38',(0,0,-.34),(.17,.17,.42)); P('ball','club','#8a5a38',(0,0,-.7),(.18,.18,.15))
-for a in range(0,360,90): P('cone','club','#d8d2c4',(.19*math.cos(R(a)),.19*math.sin(R(a)),-.62),(.05,.05,.08),(0,90,a))
-m.ready(); r={'club':(-125,0,0)}
-m.anim('walk',walk(4,36,20,.07,{**r,'head':lambda a,i:(0,6*a,0)}))
-m.anim('atk',[{'armR':(-170,0,0),'club':(-30,0,0),'body':(14,0,0),'armL':(-30,20,0),'legL':(-20,0,0)},{'armR':(-95,0,0),'club':(-20,0,0),'body':(-14,0,0),'legR':(22,0,0),'legL':(-26,0,0)},{'armR':(-40,0,0),'club':(-15,0,0),'body':(-28,0,0),'body.y':-.1,'legR':(28,0,0),'legL':(-30,0,0)}])
-m.render()
-
-# ---------- WOLF ----------
-m=Model('wolf',64); W='#6d6480'; D='#463d5c'; P=m.part
-m.joint('body','turntable',(0,0,.55)); m.joint('head','body',(0,-.62,.2)); m.joint('tail','body',(0,.62,.12))
-for n,x,y in(('legR',-.2,-.42),('legL',.2,-.42),('hindR',-.2,.44),('hindL',.2,.44)): m.joint(n,'body',(x,y,-.05))
-P('ball','body',W,(0,.05,.08),(.28,.62,.28)); P('ball','body',D,(0,-.32,.16),(.34,.36,.35))
-for y in(-.55,-.32,-.08,.16,.38): P('cone','body',D,(0,y,.46-.05*abs(y)),(.1,.12,.18),(-38,0,0))
-P('ball','head',W,(0,-.08,.08),(.24,.27,.22)); P('box','head',W,(0,-.36,.0),(.12,.2,.09)); P('box','head','#241a33',(0,-.56,.05),(.05,.03,.04)); P('box','head','#f4ecd2',(0,-.4,-.1),(.1,.13,.025))
-for x in(-.15,.15): P('cone','head',D,(x,.02,.34),(.09,.06,.16)); P('box','head','#ff5a4a',(x*.8,-.3,.14),(.05,.05,.04),glow=True)
-P('cone','tail',D,(0,.26,.05),(.14,.14,.34),(-78,0,0))
-for s in('legR','legL','hindR','hindL'): P('tube',s,W,(0,0,-.2),(.09,.1,.22)); P('box',s,D,(0,-.05,-.43),(.1,.14,.06))
-m.ready(); L=[]
-for i in range(4):
-    a=math.sin(i*math.pi/2+.6); L.append({'legR':(38*a,0,0),'legL':(38*a-14,0,0),'hindR':(-38*a,0,0),'hindL':(-38*a+14,0,0),'body':(6*a,0,0),'body.z':.06*abs(a),'tail':(10*a,0,14*a),'head':(-5*a,0,0)})
-m.anim('walk',L)
-m.anim('atk',[{'body':(-12,0,0),'body.z':-.14,'body.y':.14,'legR':(-30,0,0),'legL':(-30,0,0),'hindR':(-30,0,0),'hindL':(-30,0,0),'head':(14,0,0)},{'body':(16,0,0),'body.z':.22,'legR':(-70,0,0),'legL':(-70,0,0),'hindR':(50,0,0),'hindL':(50,0,0),'head':(-10,0,0),'tail':(-20,0,0)},{'body':(-8,0,0),'body.y':-.1,'legR':(-36,0,0),'legL':(-36,0,0),'hindR':(30,0,0),'hindL':(30,0,0),'head':(-26,0,0)}])
-m.render()
-
-# ---------- MAGE ----------
-m=Model('mage',64); Q='#8a3358'; P=m.part
-m.joint('body','turntable',(0,0,.1)); m.joint('head','body',(0,0,.98)); m.joint('armR','body',(-.27,-.04,.84)); m.joint('armL','body',(.27,-.04,.84)); m.joint('staff','armR',(0,-.05,-.4))
-P('cone','body',Q,(0,0,.5),(.46,.42,.56)); P('ring','body','#d9a441',(0,0,.1),(.43,.39,.3)); P('box','body','#d9a441',(0,-.27,.45),(.07,.04,.36),(-22,0,0))
-P('ball','head',Q,(0,.04,.17),(.33,.33,.32)); P('cone','head',Q,(0,.14,.52),(.24,.24,.26),(-22,0,0)); P('ball','head','#1a1026',(0,-.17,.13),(.23,.17,.22))
-for x in(-.09,.09): P('box','head','#ff9a4a',(x,-.35,.15),(.045,.03,.045),glow=True)
-for s in('armR','armL'): P('cone',s,Q,(0,0,-.2),(.16,.16,.24)); P('ball',s,'#d8cfbd',(0,0,-.42),(.08,.08,.08))
-P('tube','staff','#6a4630',(0,0,.1),(.04,.04,.72)); P('ring','staff','#d9a441',(0,0,.92),(.15,.15,.2),(90,0,0)); P('ball','staff','#ff9a4a',(0,0,.92),(.12,.12,.12),glow=True)
-m.ready()
-m.anim('walk',[{'body.z':.05+.05*math.sin(i*math.pi/2),'armR':(-28,-8,0),'staff':(28,0,0),'armL':(-10+8*math.sin(i*math.pi/2),10,0),'body':(-4,0,4*math.sin(i*math.pi/2))} for i in range(4)])
-m.anim('atk',[{'body.z':.1,'armR':(-120,0,0),'staff':(100,0,0),'armL':(-70,20,0),'body':(8,0,0)},{'body.z':.16,'armR':(-160,0,0),'staff':(150,0,0),'armL':(-120,30,0),'body':(12,0,0)},{'body.z':.04,'armR':(-80,0,0),'staff':(40,0,0),'armL':(-90,10,0),'body':(-16,0,0)}])
-m.render()
-
 # ---------- ARENA PROPS ----------
 m=Model('pillar',64); P=m.part; m.joint('body','turntable',(0,0,0)); A='#8d8597'; B='#6a6278'
 P('box','body',B,(0,0,.14),(.5,.5,.16)); P('tube','body',A,(0,0,.95),(.34,.34,.75)); P('box','body',B,(0,0,1.75),(.46,.46,.14)); P('ring','body',B,(0,0,.42),(.34,.34,.35)); P('ring','body',B,(0,0,1.48),(.34,.34,.35)); P('box','body','#8ff7e0',(0,-.34,.95),(.05,.03,.26),glow=True)
