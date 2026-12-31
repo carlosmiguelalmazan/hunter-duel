@@ -1,8 +1,10 @@
 """Skill effects as sprite sheets: 96x96 per frame, so you can swap in PNG sheets from a VFX pack.
 Needs: pip install numpy pillow
 The hunters' own effects are drawn in four mint shades; the game repaints them in the power colour a player picks.
-Run pack_art.py afterwards."""
-import numpy as np, os
+Run pack_art.py afterwards.
+Run:  python build_effects.py                   draws everything
+      python build_effects.py fx_puff fx_star   draws only the ones you name"""
+import numpy as np, os, sys
 from PIL import Image
 OUT=os.path.join(os.path.dirname(os.path.abspath(__file__)),'..','sprites'); N=96
 Y,X=np.mgrid[0:N,0:N].astype(float); X-=47.5; Y-=47.5
@@ -13,7 +15,9 @@ def paint(v,pal):               # v: 0..1 brightness -> 4 colours
     o=np.zeros((N,N,4),np.uint8); v=v+(BAY-.5)*.1
     for t,c in((.12,3),(.36,2),(.62,1),(.84,0)): o[v>t]=pal[c]
     return o
-def sheet(name,rows): Image.fromarray(np.vstack([np.hstack(r) for r in rows])).save(os.path.join(OUT,name+'.png')); print(name,len(rows),'x',len(rows[0]))
+def sheet(name,rows):
+    if sys.argv[1:] and name not in sys.argv[1:]: return
+    Image.fromarray(np.vstack([np.hstack(r) for r in rows])).save(os.path.join(OUT,name+'.png')); print(name,len(rows),'x',len(rows[0]))
 wrap=lambda a:(a+np.pi)%(2*np.pi)-np.pi
 def crescent(d,prog,r0,w,span,fade,rev=False):
     a=np.arctan2(X,(Y+0)/.78); r=np.hypot(X,Y/.78); rel=wrap(a-d*np.pi/4)*(-1 if rev else 1)    # 0 = down, turning right
@@ -122,3 +126,94 @@ def trap(i):                    # jaws on the floor: closed while it arms, then 
     r=np.hypot(X,Y/.6); a=np.arctan2(Y/.6,X); R=9 if i==0 else 17; v=np.clip(1-np.abs(r-R)/2.6,0,1)*.62; t=np.abs((a*10/(2*np.pi))%1-.5)*2
     v=np.maximum(v,np.where((r<R)&(r>R-7*(1-t)),.8,0)); return paint(np.maximum(v,np.clip(.35+.3*(i%2)-r/22,0,1)*(1.4 if i else 0)),MINT)
 sheet('fx_trap',[[trap(i) for i in range(3)]])
+
+# ---------- DUNGEONS (each has its own random numbers, so adding one never changes another) ----------
+SPORE=[C(c) for c in('#ffe6fb','#f792e2','#b04acb','#5c2488')]; FIRE=[C(c) for c in('#fff8d2','#ffd052','#ff7a2a','#b8321e')]; BONE=[C(c) for c in('#ffffff','#e9dfd2','#a897b4','#594a73')]; HEAL=[C(c) for c in('#ffffff','#d2ffba','#74e85e','#2a8f4c')]; SKY=[C(c) for c in('#ffffff','#a9dcff','#4f8cf0','#2b3f9c')]
+def over(a,b): o=a.copy(); k=b[...,3]>0; o[k]=b[k]; return o
+def soft(seed,n):               # smooth looping-friendly noise, 0..1
+    g=np.random.default_rng(seed).random((n+1,n+1)); u=np.linspace(0,n-.001,N); i=u.astype(int); f=u-i; f=f*f*(3-2*f); a=g[i][:,i]*(1-f)+g[i][:,i+1]*f; b=g[i+1][:,i]*(1-f)+g[i+1][:,i+1]*f; return a*(1-f[:,None])+b*f[:,None]
+PUFFY=soft(21,9)*.6+soft(22,18)*.4
+def ball(x,y,r): return 1-np.hypot(X-x,Y-y)/(r+.01)
+def dots(D,v=1): return np.max([np.where(np.maximum(np.abs(X-x),np.abs(Y-y))<z,v,0) for x,y,z in D]+[np.zeros((N,N))],0)
+def ring(R,w,y=0,flat=.62): return np.clip(1-np.abs(np.hypot(X,(Y-y)/flat)-R)/w,0,1)
+def star4(x,y,R,turn=0,k=.55):  # four-point star
+    c,s=np.cos(turn),np.sin(turn); a,b=np.abs((X-x)*c+(Y-y)*s)/R,np.abs(-(X-x)*s+(Y-y)*c)/R; return np.clip(1.25-(a**k+b**k)*1.13,0,1.2)
+
+def spore(i):                   # flying spore bomb: a wobbling ball that drops dust
+    q=i*np.pi/2; w=1+.09*np.sin(q); x,y=X/w,Y*w; r=np.hypot(x,y); a=np.arctan2(y,x); v=np.where(r<8.6+.9*np.cos(a*7+q),.5-(x+y)*.035,0)
+    v=np.where(r>7.2,np.minimum(v,.3),v)
+    for sx,sy,z in((-3,-3.5,2.6),(3.5,-1,1.8),(-1,3.6,1.9),(5,4,1.3),(-5.5,2,1.3)): v=np.maximum(v,np.where(np.hypot(x-sx,y-sy)<z,.98 if z>2 else .75,0))
+    d=[(12.5*np.cos(k*1.26+q*.4),11.5*np.sin(k*1.26+q*.4),.9+(k+i)%2*.6) for k in range(5)]; return paint(np.maximum(v,dots(d,.7)),SPORE)
+sheet('fx_spore',[[spore(i) for i in range(4)]])
+rng5=np.random.default_rng(31).random((14,3))
+def puff(i):                    # spores burst, then a poison cloud swells and thins out
+    p=(i+1)/8; g=1-(1-p)**2.2; v=np.zeros((N,N))
+    for k,(a,b,c) in enumerate(rng5):
+        A=k*2.4+a; R=(7+19*(k/13)**.6)*g; z=(7+7*b)*(.45+.75*g); e=ball(R*np.cos(A)*1.15,R*np.sin(A)*.8-2*g,z); v=np.maximum(v,np.where(e>0,.2+.75*np.maximum(e,0)**.7-(Y-R*np.sin(A)*.8)*.012,0))
+    v=np.where(v>0,v*(1.12-.45*p)+(PUFFY-.5)*.45,0); v=np.where(PUFFY<max(0,p-.42)*1.12,0,v)
+    if i<2: v=np.maximum(v,star4(0,0,[22,30][i],.3+i*.4,.7))
+    o=paint(v,SPORE); o[...,3]=np.where(o[...,3]>0,int(245-90*max(0,p-.4)),0); d=[(np.cos(k*.9)*(8+38*g*(.55+.45*b)),np.sin(k*.9)*(6+27*g*(.55+.45*b)),1.7-p) for k,(a,b,c) in enumerate(rng5)]; return over(o,paint(dots(d,.95 if i<5 else .7) if i<7 else np.zeros((N,N)),SPORE))
+sheet('fx_puff',[[puff(i) for i in range(8)]])
+def ember(i):                   # fireball with licking flames on every side
+    q=i*np.pi/2; v=np.zeros((N,N)); y=Y-2; r=np.hypot(X,y); v=np.where(r<7.6,1.16-(r/7.6)**1.5*.8,0)
+    for x,h,w,ph in((-4,13,3.4,0),(-.6,17,4.6,1.9),(3,14,3.8,3.6),(5,9.5,2.4,5)):   # tongues
+        H=h+3*np.sin(q+ph); k=(2-y)/H; s=np.abs(X-x-np.sin(k*3.5-q+ph)*1.7*np.clip(k,0,1)); ww=w*np.clip(1-k,0,1)**.7*np.clip(.35+k*3,0,1); v=np.maximum(v,np.where((k>0)&(k<1)&(s<ww),1-k*.72-s/(ww+.1)*.32,0))
+    d=[(np.cos(k*1.57+.5+i*.35)*(10+(i+k)%4*1.6),np.sin(k*1.57+.5+i*.35)*(10+(i+k)%4*1.6)-1,1.4-(i+k)%4*.25) for k in range(4)]; return paint(np.maximum(v,dots(d,.55)),FIRE)
+sheet('fx_ember',[[ember(i) for i in range(4)]])
+rng6=np.random.default_rng(33).random((12,3))
+def flame(i):                   # fire column; its foot stands on row 62
+    B=14.5; H=[7,34,56,60,58,50,36,16][i]; W=[13,13,14,15,14,11,7.5,4][i]; h=B-Y; u=h/H; wob=np.sin(h*.16-i*1.5)*3.2*np.clip(u*1.6,0,1); lick=2.4*np.sin(h*.42+i*2.2)+1.6*np.sin(h*.71-i*1.7)
+    w=(W*(1-np.clip(u,0,1)**1.7)**.8*(1-.22*np.sin(np.clip(u,0,1)*np.pi))+lick*np.clip(u*1.4,0,1)*np.clip((1-u)*3,0,1)); e=np.abs(X-wob)/(w+.01); v=np.where((h>-1)&(u<1)&(w>.6)&(e<1),1.1-e**1.3*.8-np.clip(u,0,1)*.42,0)
+    for sx,sh,sw,ph in((-13,.5,5.5,1),(13,.42,5.5,2.4)):  # side tongues
+        hh=H*sh*(1+.25*np.sin(i*2+ph)); k=h/hh; ww=sw*np.clip(1-k,0,1)**.8*(i<7); v=np.maximum(v,np.where((h>-1)&(k<1)&(np.abs(X-sx*(W/14)-np.sin(h*.2+i+ph)*2)<ww),.95-k*.55-np.abs(X-sx*(W/14)-np.sin(h*.2+i+ph)*2)/(ww+.1)*.3,0))
+    v=np.where(PUFFY<max(0,i-4)*.17,0,v); base=ring(0,[17,25,27,26,25,21,16,10][i],B+1,.36)*[1.15,1,.9,.85,.8,.65,.5,.35][i]; v=np.maximum(v,np.where(Y>B-9,base,0))
+    if 0<i: v=np.maximum(v,dots([((a-.5)*40+np.sin(i+k)*2,B-(8+((i/8+b)%1)*48),.7+c*1.1) for k,(a,b,c) in enumerate(rng6)],.75 if i<6 else .5))
+    return paint(v,FIRE)
+sheet('fx_flame',[[flame(i) for i in range(8)]])
+def star(i):                    # twinkling falling star
+    R=[13,11,13,11][i]; v=star4(0,0,R,0,.68)*1.25; v=np.maximum(v,star4(0,0,[7,10,7,10][i],np.pi/4,.8)*.95); d=[(np.cos(k*2.1+i*.6)*(11+(k+i)%3*1.5),np.sin(k*2.1+i*.6)*(11+(k+i)%3*1.5),1) for k in range(3)]; return paint(np.maximum(v,dots(d,.75)),GOLD)
+sheet('fx_star',[[star(i) for i in range(4)]])
+rng7=np.random.default_rng(35).random((14,3))
+def starfall(i):                # the star hits the floor at the frame centre
+    p=(i+1)/8; g=p**.6; e=np.zeros((N,N)); o=paint(np.where(PUFFY<max(0,p-.45)*1.1,0,ring(44*g,8*(1-p)+2.5)*(1.1-p*.6)),SKY); o=over(o,paint(ring(30*g,6*(1-p)+1.5)*(1.15-p*.8)*(i<7),GOLD))
+    if i<4: e=np.maximum(star4(0,-4*(i>0),[30,40,30,18][i],0,.5)*[1.5,1.6,1.3,1][i],star4(0,-2,[20,24,16,9][i],np.pi/4,.6)*1.15)
+    s=np.zeros((N,N))
+    for k,(a,b,c) in enumerate(rng7):
+        A=k*.449+a*.3; m=g*(.5+.5*b); dx,dy=np.cos(A)*40*m,np.sin(A)*22*m-np.sin(np.pi*min(1,p*(.85+.4*c)))*(6+30*((k*5)%14)/14); s=np.maximum(s,star4(dx,dy,(5.5-3.6*p)*(.7+.6*c),0,.7) if i<7 else dots([(dx,dy,.7)],.5))
+    return over(over(o,paint(s,GOLD)),paint(e,GOLD))
+sheet('fx_starfall',[[starfall(i) for i in range(8)]])
+rng8=np.random.default_rng(37).random((16,3))
+def smash(i):                   # ground slam: shockwave, cracks and flying stone, flat on the floor
+    p=(i+1)/8; g=p**.55; r=np.hypot(X,Y/.62); a=np.arctan2(Y/.62,X); R=45.5*g-1.5; v=ring(R,9*(1-p)+2)*(1.15-p*.55); v=np.maximum(v,ring(R*.68,5*(1-p)+1.2)*(.75-p*.4))
+    crack=np.abs(np.sin(a*3.5+.7*np.sin(r*.22)))<(.16*(1-r/50))*(1.25-p); v=np.maximum(v,np.where(crack&(r<min(R,36))&(r>3),.78-p*.5,0))
+    if i<3: v=np.maximum(v,np.clip(1.25-r/(20-i*4),0,1))
+    v=np.where(PUFFY<max(0,p-.5)*1.05,0,v); o=paint(v,BONE)
+    for k,(b,c,d) in enumerate(rng8):
+        A=k*2.4+b; m=6+38*g*(.35+.65*c); x,y=np.cos(A)*m,np.sin(A)*m*.62-np.sin(np.pi*min(1,p*(.95+.35*b)))*(4+22*d); z=(2.1+2.6*((k*7)%16)/16)*(1-.5*p)
+        if 0<i<7 and abs(y)<43:
+            c1,s1=np.cos(k+i*.5),np.sin(k+i*.5); u,w=np.abs((X-x)*c1+(Y-y)*s1),np.abs(-(X-x)*s1+(Y-y)*c1)/.75; q=np.maximum(u,w); o=over(o,paint(np.where(q<z,np.where(Y-y+(X-x)*.4<0,.75,.5),np.where(q<z+1.3,.2,0)),BONE))
+    return o
+sheet('fx_smash',[[smash(i) for i in range(8)]])
+def heal(i):                    # plus signs rising around a body
+    p=i/7; v=ring(9+13*min(1,p*1.6),4*(1-p)+1.2,14.5,.42)*(1-p*.75)*1.1; col=np.where((np.abs(X)<17)&(Y<14)&(Y>-24)&(np.sin(X*.9+2)>.35),.34*np.sin(np.pi*min(1,p+.12))*np.clip((Y+26)/24,0,1),0); v=np.maximum(v,col)
+    o=paint(v,HEAL)
+    for k,(x0,late,z0) in enumerate(((-15,.0,4),(4,.06,4),(17,.16,3),(-6,.24,3),(11,.32,4),(-19,.36,2),(-11,.46,4),(3,.5,2),(18,.56,3))):
+        q=(p*1.45-late)/.9
+        if 0<=q<1:
+            x=round(x0+1.6*np.sin(q*5+k)); y=round(10-q*36); z=z0-(q>.78)-(q<.1); s=1 if z>2 else 0; dx,dy=np.abs(X-x-.5),np.abs(Y-y-.5)
+            plus=lambda e:((dx<=z+e)&(dy<=s+e))|((dy<=z+e)&(dx<=s+e)); o=over(o,paint(np.where(plus(0),np.where(np.maximum(dx,dy)<=max(1,z-2),1,.72),np.where(((dx<=z+1)&(dy<=s))|((dy<=z+1)&(dx<=s))|((dx<=z)&(dy<=s+1))|((dy<=z)&(dx<=s+1)),.24,0)),HEAL))
+    return o
+sheet('fx_heal',[[heal(i) for i in range(8)]])
+rng10=np.random.default_rng(41).random((14,3))
+def revive(i):                  # gold ring on the floor (row 62) and a beam from above
+    p=i/9; B=14.5; w=[5,12,17,19,19,18,15,11,6,2][i]; b=np.where((np.abs(X)<w)&(Y<B),(1.02-(np.abs(X)/(w+.1))**1.6*.72)*np.clip((Y+46)/38,0,1)*(1 if i<7 else .8),0); b=np.where(np.sin(X*.85+i*.9)>-.35,b,b*.62); b=np.where((np.hypot(X,(Y-B)/.42)<w)&(Y>=B),.8,b)
+    R=[10,20,26,30,32,34,36,38,40,42][i]; v=np.maximum(b,ring(R,4.5*(1-p)+1.6,B,.42)*(1.15-p*.6)); v=np.maximum(v,ring(R*.62,2.2,B,.42)*(.8-p*.5)); a=np.arctan2((Y-B)/.42,X); r=np.hypot(X,(Y-B)/.42); v=np.maximum(v,np.where((np.abs(np.sin(a*4+i*.35))<.13)&(r>R*.62)&(r<R),.75-p*.45,0))
+    for k,(x,y,c) in enumerate(rng10): v=np.maximum(v,star4(((k*5)%14-6.5)*4.6+x*3,B-2-((p*1.2+y)%1)*50,(3+3*c)*(1-p*.5)*(0 if i==0 else 1)+.1,0,.7))
+    return paint(v,GOLD)
+sheet('fx_revive',[[revive(i) for i in range(10)]])
+rng11=np.random.default_rng(43).random((12,3))
+def warp(i):                    # body-high swirl that winds up, flashes and scatters
+    p=i/6; x,y=X/.72,Y; r=np.hypot(x,y); a=np.arctan2(y,x); R=[21,23,23,20,14,8,4][i]; tw=a*1-r*.2+i*1.15; arm=np.cos(tw*2); v=np.where((r<R)&(arm>-.15+.1*i),.42+.4*arm+.2*(1-r/R),0)
+    o=paint(v,SKY); gold=np.where((r<R)&(np.cos(tw*2-.75)>.86),.8,0); o=over(o,paint(gold,GOLD)); core=[6,8,11,15,18,13,7][i]; o=over(o,paint(star4(0,0,core*1.5,0,.6)*1.1,GOLD if i>2 else SKY)); o=over(o,paint(np.clip(1-np.abs(r-[24,26,27,27,28,29,30][i])/(2.4*(1-p)+.9),0,1)*(.95-p*.5),SKY))
+    d=[star4(np.cos(k*.524+i*.5)*(8+16*p)*(.6+.6*c)*.9,np.sin(k*.524+i*.5)*(12+14*p)*(.6+.5*b),3.6-2*p,0,.7) for k,(q,b,c) in enumerate(rng11)]; return over(o,paint(np.max(d,0),GOLD))
+sheet('fx_warp',[[warp(i) for i in range(7)]])

@@ -1,33 +1,51 @@
 # Hunter Duel
 
-Open `index.html` in a browser to play against the CPU or on one keyboard. Nothing to install, and it works offline (only the font comes from the web).
+A pixel-art action game for one to four players: fight through dungeons alone or as a party, or duel a friend, the computer, or someone on the same keyboard.
 
-## Playing a friend online, no account needed
+Open `index.html` in a browser to play. Nothing to install, and dungeons alone and duels on one device work offline (only the font comes from the web).
+
+## Dungeons
+| Dungeon | Where you fight | Watch out for | Boss |
+|---|---|---|---|
+| Glowcap Hollow | On top of giant mushrooms | Bouncy caps throw you across gaps, spore clouds | Queen Mycelia |
+| Sleeping Forge | On gears, a wrench and a face made of machines | Moving belts, flame vents | The Kiln |
+| Starfall Observatory | On a moon, a ringed planet and a star map | Star gates, planets that circle the room | Eclipse Oracle |
+
+Each dungeon has four rooms and a boss room, on Easy, Normal or Hard. Beat every wave, then walk into the gate. Red areas on the floor show where a monster is about to strike; dodge or dash out. Hearts heal.
+
+**Falling:** a fallen party member gets up when a friend stands beside them for a moment. If everybody is down, one second wind per run brings the party back; alone, you get it too. More players means more and tougher monsters. Your best time for each dungeon and difficulty is saved in your browser.
+
+## Playing with friends online, no account needed
 The game has to be on a web address first. Any free static host works (GitHub Pages, Netlify, Cloudflare Pages): put this whole folder there, with `index.html` at the top.
 1. Open your game's address and press **Invite a friend**. This copies a link.
-2. Send the link. Your friend opens it in any browser, on a phone or PC.
-3. When their name appears, press **Challenge**; they press **Accept**.
+2. Send the link. Your friends open it in any browser, on a phone or PC. Up to three can join you.
+3. When their names appear, press **Enter with 2** (or 3, or 4) to start a dungeon together. For a duel, open the **Duel a friend** tab and press **Challenge**; they press **Accept**.
 
-Keep your page open while you wait. The code in the link is new each time you open the game in a new tab.
+Whoever made the link starts the dungeon, and the run plays on that person's page: if they close it, the run ends for everybody. When anyone else leaves, the others go on. A friend who comes back or arrives late joins the next run.
+
+Keep your page open while you wait. The code in the link is new each time you open the game in a new tab. Everybody needs the same version of the game; if the lobby says so, refresh the page.
 
 If you both have this folder on a PC, you can also open `index.html` directly and type the 6-character code instead of using a link.
 
-How it connects: the two browsers talk directly to each other (WebRTC), so each side can see the other's internet address. PeerJS's free public service introduces them and relays the game if a direct connection is not possible. To use your own service, set `PEER_OPTIONS` in `js/data.js`. A few strict networks, such as school or office Wi-Fi, may block it.
+How it connects: the browsers talk directly to each other (WebRTC), so you can see each other's internet address. PeerJS's free public service introduces them and relays the game if a direct connection is not possible. To use your own service, set `PEER_OPTIONS` in `js/data.js`. A few strict networks, such as school or office Wi-Fi, may block it.
 
-The copy on claude.ai works differently: there, both players must be signed in and your friend must be invited with Share.
+The copy on claude.ai works differently: there, everybody must be signed in and your friends must be invited with Share.
 
 | Folder | Contents |
 |---|---|
 | `js/data.js` | Health, rounds, damage, cooldowns, CPU difficulty, arenas, characters, ready-made looks and colours. Tweak things here. |
-| `js/game.js` | The game itself |
+| `js/dungeon.js` | Dungeons: rooms and waves, monsters, bosses, warnings on the floor, reviving |
+| `js/maps.js` | The shape and look of every room and arena |
+| `js/game.js` | Fighting, drawing, menu and controls |
 | `js/looks.js` | Paints the characters in the chosen colours, and the Edit look window |
 | `js/art.js` | The character and skill pictures the game repaints; made by `blender/pack_art.py`, do not edit by hand |
-| `js/p2p.js` | Connects two browsers by link or code, without accounts |
+| `js/p2p.js` | Connects up to four browsers by link or code, without accounts |
 | `js/peerjs.min.js` | PeerJS 1.5.5, the connection library (MIT licence in `js/peerjs-LICENSE.txt`) |
-| `js/net.js` | Online duels: lobby, challenges, keeping both screens in step |
+| `js/net.js` | Online play: lobby, parties, challenges, keeping every screen in step. Raise `VER` when a change would not work together with the old version |
 | `sprites/` | Pixel art and skill effects (PNG). Characters and their skills are stored as colour maps, so they look odd when opened |
 | `blender/*.blend` | Animated 3D models; open in Blender 5.3 or newer |
 | `blender/build_models.py` | Builds the models and sprites: `pip install bpy pillow`, then `python build_models.py` (Python 3.13), or `python build_models.py mage0` for one model |
+| `blender/build_foes.py`, `blender/build_props.py` | The same for monsters and bosses, and for things standing in the rooms. `kit3d.py` holds the parts they share |
 | `blender/build_effects.py` | Builds the skill effects: `pip install numpy pillow` |
 | `blender/pack_art.py` | Run this after either script above, or after changing a character or skill picture by hand |
 
@@ -42,7 +60,7 @@ The copy on claude.ai works differently: there, both players must be signed in a
 
 **Phones and tablets** (best held sideways): put your left thumb anywhere on the left side and the joystick appears under it. On the right, the big red button attacks and the skills sit around it; their names show when a match starts. On phones that allow it, the button at the top of the menu fills the whole screen. A laptop with a touch screen switches between touch and keyboard, whichever you used last.
 
-P or Esc pauses. In an online duel it offers to leave instead, and the fight keeps going.
+P or Esc pauses. Online it offers to leave instead, and the fight keeps going.
 
 ## Characters
 | | Swordsman | Mage | Archer |
@@ -60,6 +78,14 @@ A stun holds the rival for 2 seconds and has a 4-second cooldown. The mage and t
 Press **Edit look** beside the characters to change hair, skin, outfit, scarf or hat, and the colour of the powers, or start from a ready-made look such as Ash, Vesper, Cinder or Sol. Looks change nothing in the fight. They are saved in your browser, and your friend sees them online. If both players choose the same power colour, the second player gets another one, so you can tell the skills apart.
 
 To add a colour or a ready-made look, edit `SWATCH` or `KITS` in `js/data.js`.
+
+## Changing the dungeons
+All in `js/dungeon.js`:
+- `DUNGEONS`: the rooms of each dungeon, their map, and the waves, such as `[['spore',4],['puff',1]]`.
+- `FOES`: health, damage, speed and moves of every monster and boss.
+- `TOUGH`: how much harder Easy, Normal and Hard are, and what each extra player adds.
+
+Finished runs are saved in one function, `saveRun()`. That is the place to connect a database later.
 
 ## Swapping a skill effect
 Frames run left to right. Sheets with directions have 8 rows, one per direction; `fx_slash` has 16 (8 directions, then the return swing).

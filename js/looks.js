@@ -7,7 +7,7 @@ const rgb=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16)),pack32=(r,g,b)=>(255<<2
 /* same four shades as blender/build_models.py: shadows lean violet, highlights lean warm */
 const shade=(h,n)=>{const k=[.42,.68,1,1.25][n];return pack32(...rgb(h).map((v,i)=>Math.min(255,v*k+(k<1?(1-k)*[34,18,58][i]:0)+(k>1?18:0)|0)))};
 const trimOf=h=>{const c=rgb(h),light=c[0]*.3+c[1]*.6+c[2]*.1>150;return '#'+c.map(v=>Math.round(light?v*.74:v+(255-v)*.2).toString(16).padStart(2,'0')).join('')};
-const RAW={},CAST=[null,null];
+const RAW={},CAST=[];
 function loadArt(){return Promise.all(Object.keys(ART).map(n=>new Promise((ok,no)=>{const i=new Image();i.onload=()=>{RAW[n]={img:i,z:ART[n].z};ok()};i.onerror=()=>no(n);i.src='data:image/png;base64,'+ART[n].d})))}
 function pixels(n,x=0,y=0,w=RAW[n].img.width,h=RAW[n].img.height){const c=document.createElement('canvas');c.width=w;c.height=h;const q=c.getContext('2d',{willReadFrequently:true});q.drawImage(RAW[n].img,-x,-y);return [c,q,q.getImageData(0,0,w,h)]}
 function paintBody(l,...box){                              // red says which part, green says how bright
@@ -22,9 +22,10 @@ function paintPower(n,power){
   for(let i=0;i<a.length;i++){const v=a[i];if(!(v>>>24))continue;let t=seen.get(v);if(t===undefined){const p=[v&255,v>>8&255,v>>16&255];let b=0,e=1e9;MASTER.forEach((m,j)=>{const z=m.reduce((s,x,y)=>s+(x-p[y])**2,0);if(z<e){e=z;b=j}});t=(v&0xff000000|to[b][2]<<16|to[b][1]<<8|to[b][0])>>>0;seen.set(v,t)}a[i]=t}
   q.putImageData(d,0,0);return c;
 }
-/* makes the two fighters of a match: pictures under h0 and h1 */
+/* makes the hunters of a match or a party: pictures under h0, h1, h2 and h3 */
 function cast(looks){
-  looks=looks.map(cleanLook);if(looks[0][6]===looks[1][6])looks[1][6]=(looks[1][6]+3)%SWATCH.power.length;      // never two of the same power colour
+  looks=looks.map(cleanLook);CAST.length=Math.min(CAST.length,looks.length);
+  looks.forEach((l,i)=>{while(looks.some((q,j)=>j<i&&q[6]===l[6]))l[6]=(l[6]+3)%SWATCH.power.length});      // never two of the same power colour
   looks.forEach((l,i)=>{
     const id='h'+i,key=l.join();if(CAST[i]?.key===key)return;const K=KITS[l[0]],P=SWATCH.power[l[6]];CAST[i]={...K,id,kit:K.id,key,look:l,color:P[1],bg:P[2]};
     IMG[id]=paintBody(l);SHEETS[id]=HUNTER_SHEET;TINT[id+'_w']=tint(IMG[id],'#ffffff',.85);TINT[id+'_g']=tint(IMG[id],P[1],.75);TINT[id+'_c']=tint(IMG[id],'#8fdcff',.42);

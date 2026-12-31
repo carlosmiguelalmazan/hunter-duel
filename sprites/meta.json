@@ -260,5 +260,237 @@
     2
    ]
   }
+ },
+ "wisp": {
+  "size": 64,
+  "foot": 45,
+  "anims": {
+   "walk": [
+    0,
+    4
+   ],
+   "atk": [
+    4,
+    3
+   ]
+  }
+ },
+ "knight": {
+  "size": 64,
+  "foot": 45,
+  "anims": {
+   "walk": [
+    0,
+    4
+   ],
+   "atk": [
+    4,
+    3
+   ]
+  }
+ },
+ "moth": {
+  "size": 64,
+  "foot": 45,
+  "anims": {
+   "walk": [
+    0,
+    4
+   ],
+   "atk": [
+    4,
+    3
+   ]
+  }
+ },
+ "eclipse": {
+  "size": 128,
+  "foot": 89,
+  "anims": {
+   "walk": [
+    0,
+    4
+   ],
+   "atk": [
+    4,
+    3
+   ],
+   "atk2": [
+    7,
+    3
+   ],
+   "down": [
+    10,
+    1
+   ]
+  }
+ },
+ "spore": {
+  "size": 64,
+  "foot": 45,
+  "anims": {
+   "walk": [
+    0,
+    4
+   ],
+   "atk": [
+    4,
+    3
+   ]
+  }
+ },
+ "beetle": {
+  "size": 64,
+  "foot": 45,
+  "anims": {
+   "walk": [
+    0,
+    4
+   ],
+   "atk": [
+    4,
+    3
+   ]
+  }
+ },
+ "puff": {
+  "size": 64,
+  "foot": 45,
+  "anims": {
+   "walk": [
+    0,
+    4
+   ],
+   "atk": [
+    4,
+    3
+   ]
+  }
+ },
+ "queen": {
+  "size": 128,
+  "foot": 89,
+  "anims": {
+   "walk": [
+    0,
+    4
+   ],
+   "atk": [
+    4,
+    3
+   ],
+   "atk2": [
+    7,
+    3
+   ],
+   "down": [
+    10,
+    1
+   ]
+  }
+ },
+ "imp": {
+  "size": 64,
+  "foot": 45,
+  "anims": {
+   "walk": [
+    0,
+    4
+   ],
+   "atk": [
+    4,
+    3
+   ]
+  }
+ },
+ "kettle": {
+  "size": 64,
+  "foot": 45,
+  "anims": {
+   "walk": [
+    0,
+    4
+   ],
+   "atk": [
+    4,
+    3
+   ]
+  }
+ },
+ "hound": {
+  "size": 64,
+  "foot": 45,
+  "anims": {
+   "walk": [
+    0,
+    4
+   ],
+   "atk": [
+    4,
+    3
+   ]
+  }
+ },
+ "kiln": {
+  "size": 128,
+  "foot": 89,
+  "anims": {
+   "walk": [
+    0,
+    4
+   ],
+   "atk": [
+    4,
+    3
+   ],
+   "atk2": [
+    7,
+    3
+   ],
+   "down": [
+    10,
+    1
+   ]
+  }
+ },
+ "glowcap": {
+  "size": 64,
+  "foot": 45,
+  "anims": {}
+ },
+ "sprout": {
+  "size": 64,
+  "foot": 45,
+  "anims": {}
+ },
+ "boiler": {
+  "size": 64,
+  "foot": 45,
+  "anims": {}
+ },
+ "obelisk": {
+  "size": 64,
+  "foot": 45,
+  "anims": {}
+ },
+ "cog": {
+  "size": 64,
+  "foot": 45,
+  "anims": {}
+ },
+ "globe": {
+  "size": 64,
+  "foot": 45,
+  "anims": {}
+ },
+ "gate": {
+  "size": 64,
+  "foot": 45,
+  "anims": {
+   "idle": [
+    0,
+    4
+   ]
+  }
  }
 }

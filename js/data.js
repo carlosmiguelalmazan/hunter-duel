@@ -51,7 +51,9 @@ const SWATCH={
 };
 /* things that fly, fall or wait: r = size, s = drawing scale, str = when two collide the weaker one breaks, 0 = cannot be hit, 3 = cannot be cut */
 const SHOTS={wave:{r:16,str:2,fx:'wave'},bolt:{r:6,str:2},ice:{r:6,str:1,fx:'ice',s:.8},ice2:{r:9,str:2,fx:'ice',s:1.25},orb:{r:10,str:1,fx:'orb'},freeze:{r:9,str:2,fx:'freeze'},comet:{r:0,str:0,fx:'comet'},hail:{r:0,str:0,fx:'comet',s:.8},storm:{r:0,str:0},
- arrow:{r:5,str:1,fx:'arrow',s:.85},arrow3:{r:7,str:2,fx:'arrow',s:1.2},fan:{r:5,str:1,fx:'arrow',s:.85},shock:{r:8,str:2,fx:'arrow',s:1.2},trap:{r:0,str:0,fx:'trap'},dragon:{r:15,str:3,fx:'dragon',s:1.25}};
+ arrow:{r:5,str:1,fx:'arrow',s:.85},arrow3:{r:7,str:2,fx:'arrow',s:1.2},fan:{r:5,str:1,fx:'arrow',s:.85},shock:{r:8,str:2,fx:'arrow',s:1.2},trap:{r:0,str:0,fx:'trap'},dragon:{r:15,str:3,fx:'dragon',s:1.25},
+ /* monsters' shots */
+ ember:{r:7,str:2,img:'fx_ember'},star:{r:7,str:1,img:'fx_star'},spit:{r:7,str:1,img:'fx_spore'}};
 const SHADOWS={goblin:{hp:15,dmg:3,spd:1.0,reach:18,wind:22,rest:44,r:8},wolf:{hp:13,dmg:4,spd:1.35,reach:46,wind:26,rest:56,r:9},mage:{hp:11,dmg:4,spd:.7,reach:130,wind:36,rest:72,r:8}};
 /* CPU: think = ticks between decisions, react = delay before dodging, dodge/aggro/skill = chances */
 const LEVELS={
@@ -66,8 +68,12 @@ const ARENAS=[
 ];
 /* foot = pixels from the top of the frame to the feet; anims = [first row, frame count]. From sprites/meta.json */
 const HUNTER_SHEET={size:64,foot:45,idle:[0,2],run:[2,6],atk:[8,5],cast:[13,3],dash:[16,1],down:[17,1],atk2:[18,5],hurt:[23,1],win:[24,2]};
-const SHEETS={goblin:{size:64,foot:45,walk:[0,4],atk:[4,3]},wolf:{size:64,foot:45,walk:[0,4],atk:[4,3]},mage:{size:64,foot:45,walk:[0,4],atk:[4,3]},pillar:{size:64,foot:45},crystal:{size:64,foot:45}};
+const SHEETS={goblin:{size:64,foot:45,walk:[0,4],atk:[4,3]},wolf:{size:64,foot:45,walk:[0,4],atk:[4,3]},mage:{size:64,foot:45,walk:[0,4],atk:[4,3]},pillar:{size:64,foot:45},crystal:{size:64,foot:45},
+ glowcap:{size:64,foot:45},boiler:{size:64,foot:45},obelisk:{size:64,foot:45},sprout:{size:64,foot:45},cog:{size:64,foot:45},globe:{size:64,foot:45},gate:{size:64,foot:45}};
+for(const k of['spore','beetle','puff','imp','kettle','hound','wisp','knight','moth'])SHEETS[k]={size:64,foot:45,walk:[0,4],atk:[4,3]};
+for(const k of['queen','kiln','eclipse'])SHEETS[k]={size:128,foot:89,walk:[0,4],atk:[4,3],atk2:[7,3],down:[10,1]};
 /* Skill effects: n = frame count, t = ticks per frame, c = frame size. To use another VFX pack, replace the file in sprites/ and update these numbers. */
-const FX={fx_hit:{n:5,t:3,c:96},fx_victory:{n:10,t:6,c:96},fx_shadow:{n:8,t:5,c:96},fx_bolt:{n:4,t:5,c:96},fx_stun:{n:7,t:3,c:96}};
+const FX={fx_hit:{n:5,t:3,c:96},fx_victory:{n:10,t:6,c:96},fx_shadow:{n:8,t:5,c:96},fx_bolt:{n:4,t:5,c:96},fx_stun:{n:7,t:3,c:96},
+ fx_spore:{n:4,t:5,c:96},fx_puff:{n:8,t:4,c:96,ground:1},fx_ember:{n:4,t:4,c:96},fx_flame:{n:8,t:3,c:96},fx_star:{n:4,t:5,c:96},fx_starfall:{n:8,t:3,c:96},fx_smash:{n:8,t:3,c:96,ground:1},fx_heal:{n:8,t:4,c:96},fx_revive:{n:10,t:4,c:96},fx_warp:{n:7,t:3,c:96}};
 /* effects repainted in each player's power colour; these come from js/art.js, see the README */
 const POWERFX={slash:{n:6,t:3,c:96,dirs:1},wave:{n:3,t:4,c:96,dirs:1},nova:{n:8,t:4,c:96,ground:1},ice:{n:3,t:4,c:96,dirs:1},orb:{n:6,t:5,c:96},freeze:{n:4,t:4,c:96},block:{n:5,t:4,c:96},comet:{n:3,t:4,c:96},spikes:{n:8,t:4,c:96},blink:{n:7,t:3,c:96},flake:{n:9,t:4,c:96,ground:1},arrow:{n:2,t:4,c:96,dirs:1},dragon:{n:3,t:3,c:96,dirs:1},trap:{n:3,t:10,c:96,ground:1}};
