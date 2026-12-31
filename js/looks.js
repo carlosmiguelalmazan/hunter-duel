@@ -10,9 +10,10 @@ const trimOf=h=>{const c=rgb(h),light=c[0]*.3+c[1]*.6+c[2]*.1>150;return '#'+c.m
 const RAW={},CAST=[];
 function loadArt(){return Promise.all(Object.keys(ART).map(n=>new Promise((ok,no)=>{const i=new Image();i.onload=()=>{RAW[n]={img:i,z:ART[n].z};ok()};i.onerror=()=>no(n);i.src='data:image/png;base64,'+ART[n].d})))}
 function pixels(n,x=0,y=0,w=RAW[n].img.width,h=RAW[n].img.height){const c=document.createElement('canvas');c.width=w;c.height=h;const q=c.getContext('2d',{willReadFrequently:true});q.drawImage(RAW[n].img,-x,-y);return [c,q,q.getImageData(0,0,w,h)]}
-function paintBody(l,...box){                              // red says which part, green says how bright
-  const [k,style,hair,skin,outfit,accent,power]=l,n=KITS[k].id+style,[c,q,d]=pixels(n,...box),o=SWATCH.outfit[outfit][1],pal=[],a=new Uint32Array(d.data.buffer);
-  [SWATCH.hair[hair][1],SWATCH.skin[skin][1],o,trimOf(o),SWATCH.accent[accent][1],SWATCH.power[power][4],...RAW[n].z].forEach((h,i)=>{for(let j=0;j<4;j++)pal[i*4+j]=shade(h,j)});for(let j=0;j<4;j++)pal[60+j]=pack32(22,14,30);
+const paintBody=(l,...box)=>paintParts(KITS[l[0]].id+l[1],l,...box);
+function paintParts(n,l,...box){                           // red says which part, green says how bright
+  const [,,hair,skin,outfit,accent,power]=l,[c,q,d]=pixels(n,...box),o=SWATCH.outfit[outfit][1],pal=[],a=new Uint32Array(d.data.buffer);
+  [SWATCH.hair[hair][1],SWATCH.skin[skin][1],o,trimOf(o),SWATCH.accent[accent][1],SWATCH.power[power][4],...RAW[n].z.map(h=>h[0]==='p'?SWATCH.power[power][+h[1]]:h)].forEach((h,i)=>{for(let j=0;j<4;j++)pal[i*4+j]=shade(h,j)});for(let j=0;j<4;j++)pal[60+j]=pack32(22,14,30);
   for(let i=0;i<a.length;i++)if(a[i]>>>24)a[i]=pal[(a[i]>>4&15)*4+(a[i]>>14&3)];
   q.putImageData(d,0,0);return c;
 }
@@ -28,7 +29,7 @@ function cast(looks){
   looks.forEach((l,i)=>{while(looks.some((q,j)=>j<i&&q[6]===l[6]))l[6]=(l[6]+3)%SWATCH.power.length});      // never two of the same power colour
   looks.forEach((l,i)=>{
     const id='h'+i,key=l.join();if(CAST[i]?.key===key)return;const K=KITS[l[0]],P=SWATCH.power[l[6]];CAST[i]={...K,id,kit:K.id,key,look:l,color:P[1],bg:P[2]};
-    IMG[id]=paintBody(l);SHEETS[id]=HUNTER_SHEET;TINT[id+'_w']=tint(IMG[id],'#ffffff',.85);TINT[id+'_g']=tint(IMG[id],P[1],.75);TINT[id+'_c']=tint(IMG[id],'#8fdcff',.42);
+    IMG[id]=paintBody(l);SHEETS[id]=HUNTER_SHEET;TINT[id+'_w']=tint(IMG[id],'#ffffff',.85);TINT[id+'_g']=tint(IMG[id],P[1],.75);TINT[id+'_c']=tint(IMG[id],'#8fdcff',.42);TINT[id+'_h']=tint(IMG[id],'#ff8a3c',.42);
     for(const n in POWERFX){delete FX['fx_'+n+'_'+id]}for(const n of K.fx){const f='fx_'+n+'_'+id;FX[f]=POWERFX[n];IMG[f]=paintPower(n,l[6])}
     if(K.id==='sword')for(const k in SHADOWS)TINT[k+'_'+id]=tint(IMG[k],P[2],.78);
   });

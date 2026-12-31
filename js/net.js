@@ -3,7 +3,7 @@
    run. The host runs the real fight and shares the state 20 to 30 times a second. The others send their inputs, predict
    their own moves so they feel instant, and correct themselves whenever the host's state arrives. Everything travels as
    "presence" in the page's room. Player 0 is always the host; net.me is your own number. */
-const IDLIST=Object.keys(MOVES),NB=IDLIST.length,MASK=(1<<NB)-1,NEUTRAL=7<<NB|7<<NB+4,KINDLIST=Object.keys(SHOTS),VER=5,     // raise VER when both players need the same new version
+const IDLIST=Object.keys(MOVES),NB=IDLIST.length,MASK=(1<<NB)-1,NEUTRAL=7<<NB|7<<NB+4,KINDLIST=Object.keys(SHOTS),VER=6,     // raise VER when both players need the same new version
  STATES=['idle','run','atk','cast','dash','hurt','down','win','hop'],MODES=['intro','play','ko','done','next','won','lost'],KINDS=[...Object.keys(SHADOWS),...Object.keys(FOES)],MOBST=['walk','wind','hit','born','hop'];
 const R2=v=>Math.round(v*100)/100,N=v=>Number.isFinite(+v)?+v:0,oneOf=(l,i,d=0)=>l[i]??l[d];
 let room=null,roomState='loading',net=null,replaying=false,card=null,lobbyKey='',dashHeld=0;
@@ -20,14 +20,17 @@ function ev(e,owner=-1){
 function playEv(e){
   const [k,a,b,c,d,s,on]=e;
   if(k==='f'){if(FX[a])fx.push({k:a,x:N(b),y:N(c),t:0,dir:N(d),s:N(s)||1,on:F[on]||null})}
-  else if(k==='n')nums.push({x:N(a),y:N(b),v:String(c).slice(0,4),c:String(d),s:N(s)||1,t:0});
+  else if(k==='n')showNum(e);
+  else if(k==='u')startCut(N(a));
+  else if(k==='b')burstWeb(N(a),N(b),N(c));
   else if(k==='a')SFX[a]&&Object.hasOwn(SFX,a)&&SFX[a]();
   else if(k==='k'){if(!calm)shake=Math.max(shake,Math.min(20,N(a)))}
   else if(k==='s')shout(String(a).slice(0,30),String(b).slice(0,60),N(c));
 }
 const snd=(n,o=-1)=>ev(['a',n],o),say=(a,b,t)=>ev(['s',a,b,t]),quake=(n,o=-1)=>ev(['k',n],o);
 const addFx=(k,x,y,o={},owner=-1)=>ev(['f',k,R2(x),R2(y),o.dir||0,o.s||1,o.on?o.on.i:-1],owner);
-const num=(x,y,v,c,s=1)=>ev(['n',R2(x),R2(y),v,c,s]);
+/* a number over a head: kind = n normal, c critical or heavy, h healing; who = the hunter it is about, by = the hunter who did it, ult = 1 for full power */
+const num=(x,y,v,kind='n',who=-1,by=-1,ult=0)=>ev(['n',R2(x),R2(y),v,kind,who,by,ult]);
 
 /* ---------- inputs as one small number per tick ---------- */
 function encode(){
@@ -38,7 +41,7 @@ function encode(){
 }
 function decode(f,e,extra){e=N(e)|0;const v=f.in;v.x=((e>>NB&15)-7)/7;v.y=((e>>NB+4&15)-7)/7;IDLIST.forEach((s,i)=>v[s]=(e|extra)>>i&1)}
 function advance(inp){                                     // one tick of a live online fight, identical on every side
-  if(!D)clock--;if(stop>0){stop--;inp.forEach((v,i)=>net.carry[i]|=v&MASK);return}
+  if(stop>0){stop--;inp.forEach((v,i)=>net.carry[i]|=v&MASK);return}if(!D)clock--;
   F.forEach((f,i)=>decode(f,inp[i]??NEUTRAL,net.carry[i]));net.carry=F.map(()=>0);sim();
 }
 
@@ -60,7 +63,7 @@ function unpack(s){
   const moved=D&&(fresh||D.room!==room0),newR=fresh||moved||!D&&(rd!==round||(mode!=='intro'&&MODES[md]==='intro'));
   if(fresh){n.no=no;O.arenaNet=ARENAS[ar]?ar:0;hs=h.slice(0,4).map(cleanLook);cast(hs);n.names=hs.map((_,i)=>cleanName(names[i]));if(!D)buildArena();F=hs.map((_,i)=>fighter(i))}
   if(moved)loadMap(DUNGEONS[D.k].rooms[D.room].map);
-  if(newR){fx=[];nums=[];for(const f of F)f.lag=RULES.hp}
+  if(newR){fx=[];clearFeel();for(const f of F)f.lag=RULES.hp}
   simT=N(st);phaseT=N(ph);round=N(rd);winner=N(wn);clock=N(ck);stop=N(sp);n.carry=F.map((_,i)=>N(ca[i]));n.ack=N(ack[n.me-1]);uid=N(ud);n.hq=hq.slice(0,8).map(N);n.last=F.map((_,i)=>N(la[i]??NEUTRAL));n.steps=0;
   fs.forEach((a,i)=>{const f=F[i];if(!f)return;const [x,y,vx,vy,dir,sti,t,fr,act,hp,pw,inv,fl,stn,co,cT,cd,done,actId,wins,id,slow,dizzy,pad,rev,over,off]=a;
     Object.assign(f,{x:N(x),y:N(y),vx:N(vx),vy:N(vy),dir:N(dir)&7,st:oneOf(STATES,sti),t:N(t),fr:clamp(N(fr)|0,0,4),act:oneOf(IDLIST,act),hp:clamp(N(hp),0,RULES.hp),power:clamp(N(pw),0,100),inv:N(inv),flash:N(fl),stun:N(stn),combo:clamp(N(co)|0,0,2),comboT:N(cT),done:!!done,lands:false,actId:N(actId),wins:N(wins),id:N(id),slow:N(slow),dizzy:N(dizzy),team:D?0:i,pad:N(pad),rev:N(rev),over:!!over,off:!!off});

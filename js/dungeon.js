@@ -183,7 +183,7 @@ function inZone(z,f){
 }
 function stepZone(z){
   const Z=ZONES[z.k],m=z.own?mobs.find(q=>q.id===z.own):null;z.t++;z.a+=z.t>z.w?z.spin:0;
-  if(z.k==='heart'){if(z.t>z.w&&mode==='play')for(const f of living())if(dist(z,f)<z.r+4&&f.hp<RULES.hp){f.hp=Math.min(RULES.hp,f.hp+16);addFx('fx_heal',f.x,f.y-14,{s:.8});snd('heal');return false}return z.t<Z.live}
+  if(z.k==='heart'){if(z.t>z.w&&mode==='play')for(const f of living())if(dist(z,f)<z.r+4&&f.hp<RULES.hp){mend(f,16);addFx('fx_heal',f.x,f.y-14,{s:.8});snd('heal');return false}return z.t<Z.live}
   if(z.own&&z.k==='beam'){if(!m||m.hp<=0)return false}
   if(z.t===z.w&&Z.live){if(Z.fx)addFx(Z.fx,z.x,z.y-(Z.fx==='fx_flame'?14:0),{s:z.r/Z.size});if(Z.snd)snd(Z.snd);if(Z.shake)quake(Z.shake)}
   if(z.t>=z.w&&z.t<z.w+Z.live&&mode==='play'&&((z.t-z.w)%(Z.every||1e4)===0))
@@ -209,7 +209,7 @@ function stepHop(f){                                       // in the air between
 
 /* ---------- how a run goes (decided by one device: the one that started it) ---------- */
 function enterRoom(){
-  const R=DUNGEONS[D.k].rooms[D.room];loadMap(R.map);mobs=[];shots=[];zones=[];fx=[];nums=[];mode='intro';phaseT=0;D.wave=0;D.open=0;D.gate=0;D.wait=0;stop=shake=0;
+  const R=DUNGEONS[D.k].rooms[D.room];loadMap(R.map);mobs=[];shots=[];zones=[];fx=[];clearFeel();mode='intro';phaseT=0;D.wave=0;D.open=0;D.gate=0;D.wait=0;stop=shake=0;
   F.forEach((f,i)=>{const [x,y]=MAP.start[i%4],n=fighter(i,0,f.power);Object.assign(n,{x,y,hp:f.hp>0?f.hp:Math.round(RULES.hp*.5),off:f.off});if(n.off)n.hp=0;n.lag=n.hp;F[i]=n});jumpCam();
   const boss=!R.waves;if(boss){const [x,y]=MAP.boss,m=spawn(DUNGEONS[D.k].boss,x,y,60);m.dir=dirOf(F[0].x-x,F[0].y-y);say(m.d.name,m.d.title,130);snd('raise')}else say(D.room?R.name:DUNGEONS[D.k].name,D.room?'Room '+(D.room+1)+' of 5':R.name,96);
   if(net)net.carry=F.map(()=>0);for(const k of keys)for(const n in k)k[n]=0;hud();
@@ -220,7 +220,8 @@ function nextWave(){
   for(const [k,n] of W)for(let j=0;j<Math.round(n*(1+(D.n-1)*.25))&&i<11;j++,i++){const [x,y]=P[i%P.length],r=(i/P.length|0)*14,p=onFloor(x+r,y+r*.6,9);spawn(k,p.x,p.y,34+i*5);addFx('fx_warp',p.x,p.y-12)}
   snd('spawn');
 }
-function standUp(f,share){f.hp=Math.round(RULES.hp*share);f.st='idle';f.t=0;f.rev=0;f.inv=90;f.dizzy=f.slow=0;f.cd={...f.cd};addFx('fx_revive',f.x,f.y-14);snd('win')}
+const mend=(f,n)=>{const b=f.hp;f.hp=Math.min(RULES.hp,b+n);if(f.hp-b>=1)num(f.x,f.y-44,'+'+Math.round(f.hp-b),'h',f.i)};
+function standUp(f,share){f.hp=Math.round(RULES.hp*share);num(f.x,f.y-44,'+'+f.hp,'h',f.i);f.st='idle';f.t=0;f.rev=0;f.inv=90;f.dizzy=f.slow=0;f.cd={...f.cd};addFx('fx_revive',f.x,f.y-14);snd('win')}
 function runFlow(){
   D.time++;const up=living(),wild=wildOnes();
   for(const f of F)if(f.hp<=0&&!f.off&&f.st==='down'){
@@ -232,7 +233,7 @@ function runFlow(){
   if(!D.open&&!wild.length){
     if(!R.waves){mode='won';phaseT=0;shots=[];zones=[];say('Victory',FOES[DUNGEONS[D.k].boss].name+' is beaten',190);snd('win');return}
     if(D.wave<R.waves.length){if(D.wait++>=(D.wave?40:6)){D.wait=0;nextWave()}}
-    else if(D.wait++>26){D.open=1;D.gate=0;zones=zones.filter(z=>z.k==='heart');say('Room clear','Go to the gate',100);snd('win');for(const f of F)if(!f.off){if(f.hp<=0)standUp(f,.4);else{f.hp=Math.min(RULES.hp,f.hp+Math.round(RULES.hp*.2));addFx('fx_heal',f.x,f.y-14)}}}
+    else if(D.wait++>26){D.open=1;D.gate=0;zones=zones.filter(z=>z.k==='heart');say('Room clear','Go to the gate',100);snd('win');for(const f of F)if(!f.off){if(f.hp<=0)standUp(f,.4);else{mend(f,Math.round(RULES.hp*.2));addFx('fx_heal',f.x,f.y-14)}}}
   }
   if(!R.waves&&wild.length&&!wild.some(m=>m.d.boss)){for(const m of wild)m.hp=0}      // the boss's helpers go with it
   if(D.open){const [x,y]=MAP.exit,at=up.filter(f=>Math.hypot(f.x-x,(f.y-y)*1.2)<26).length;if(at)D.gate++;else D.gate=0;if(at&&at===up.length&&D.gate>8||D.gate>360){D.room++;mode='next';phaseT=0;snd('blink')}}
@@ -283,7 +284,7 @@ function drawFoe(o){
   const row=o.st==='wind'?at[0]:o.st==='hit'?at[0]+(o.t>(o.max0>40?6:9)?1:2):A.walk[0]+(o.go===false||o.dizzy>0||mode==='intro'?0:(o.anim/(big?9:7)|0)%4);
   const jig=o.st==='wind'&&!calm&&o.t<12?(o.t&2)-1:0,up=o.st==='hop'?-Math.round(Math.sin(o.t/HOP*Math.PI)*40):o.d.fly&&!calm?Math.round(Math.sin(o.anim*.08)*2):0;
   if(o.st==='born')cx.globalAlpha=clamp(1.3-o.t/o.max0*1.6,0,1);
-  const lit=o.flash>2;sprite(o.k,row,o.dir,o.x+jig,o.y+up,lit&&!o.d.boss?TINT[o.k+'_w']:o.slow>0?TINT[o.k+'_c']:o.st==='wind'&&o.t%8<4&&!big?TINT[o.k+'_r']:null);if(lit&&o.d.boss){cx.globalAlpha*=.4;sprite(o.k,row,o.dir,o.x+jig,o.y+up,TINT[o.k+'_w'])}cx.globalAlpha=1;
+  const lit=o.flash>2;sprite(o.k,row,o.dir,o.x+jig,o.y+up,lit&&!o.d.boss?TINT[o.k+'_w']:o.slow>0?TINT[o.k+(CAST.some(h=>h.kit==='mage')?'_h':'_c')]:o.st==='wind'&&o.t%8<4&&!big?TINT[o.k+'_r']:null);if(lit&&o.d.boss){cx.globalAlpha*=.4;sprite(o.k,row,o.dir,o.x+jig,o.y+up,TINT[o.k+'_w'])}cx.globalAlpha=1;
   const top=o.y-(big?100:38);
   if(o.dizzy>0)stars(o.x,top+4,big?22:12);
   if(!big&&o.hp<o.max&&o.hp>0){const w=20,x=Math.round(o.x-w/2),y=Math.round(top-4);cx.fillStyle='#17111f';cx.fillRect(x-1,y-1,w+2,4);cx.fillStyle='#ff5a70';cx.fillRect(x,y,Math.max(1,Math.round(w*o.hp/o.max)),2)}

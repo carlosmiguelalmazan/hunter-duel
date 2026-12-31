@@ -1,5 +1,6 @@
 """Builds the 3D models, animations and pixel sprites.
 Run:  python build_models.py      (needs: pip install bpy pillow, Python 3.13)
+      or, with Blender installed and pillow within its reach:  blender -b -P build_models.py -- sword0
       python build_models.py sword0 archer2   builds only the models you name
 The hunters (sword0-3, mage0-3, archer0-3) are saved as zone maps instead of colours: red = which part, green = shade.
 The game paints them, so players can choose their own colours. Afterwards run pack_art.py to put them in js/art.js.
@@ -7,6 +8,7 @@ Output: blender/<name>.blend  and  sprites/<name>.png
 Sprite sheets: 5 columns = directions (S, SE, E, NE, N); each row = one animation frame.
 Note: this overwrites the .blend files, so save hand edits under another name."""
 from kit3d import *
+from mathutils import Euler
 
 # ---------- HUNTERS ----------
 H,SKIN,WEAR,TRIM,ACC,GL='#e9e2d6','#e3a982','#39405c','#5b6488','#d8324a','#8ff7e0'      # colours in the .blend files; the game repaints these six zones
@@ -43,7 +45,7 @@ def head(m,look):
     elif look=='witch':
         P('ball','head',H,(0,.13,.32),(.39,.33,.33)); P('cone','tail',H,(0,.02,-.22),(.28,.12,.46),(188,0,0)); bangs()
         for x in(-.34,.34): P('cone','head',H,(x,.15,.1),(.09,.13,.2),(180,0,0))
-        P('tube','hat',ACC,(0,0,.06),(.5,.44,.04),(-20,0,0)); P('ring','hat','#eef6ff',(0,.03,.13),(.31,.29,.32),(-20,0,0)); P('cone','hat',ACC,(0,.12,.3),(.33,.31,.27),(-24,0,0)); P('cone','hat',ACC,(.03,.3,.5),(.15,.15,.24),(-70,10,0)); P('ball','hat',GL,(.07,.52,.55),(.08,.08,.08),glow=True); P('box','hat',GOLD,(0,-.27,.27),(.07,.03,.07),(-20,45,0))
+        P('tube','hat',ACC,(0,0,.06),(.5,.44,.04),(-20,0,0)); P('ring','hat',GL,(0,.03,.13),(.31,.29,.32),(-20,0,0),glow=True); P('cone','hat',ACC,(0,.12,.3),(.33,.31,.27),(-24,0,0)); P('cone','hat',ACC,(.03,.3,.5),(.15,.15,.24),(-70,10,0)); P('ball','hat',GL,(.07,.52,.55),(.08,.08,.08),glow=True); P('box','hat',GOLD,(0,-.27,.27),(.07,.03,.07),(-20,45,0))
     elif look=='feather':
         cap(); bangs(); cone(0,.34,.12,190,0,.24,.22)
         for x in(-.35,.35): P('cone','head',H,(x,-.02,.12),(.08,.12,.18),(180,0,0))
@@ -51,11 +53,14 @@ def head(m,look):
 def base(name):
     m=Model(name,64); m.zones=ZONES; return m
 def tails(m): m.joint('tail','head',(0,.3,.34)); m.joint('hat','head',(0,.13,.47))
-def sword(name,look):
+def mirror(p):                                            # the same pose with left and right swapped
+    side={'armR':'armL','armL':'armR','legR':'legL','legL':'legR','sword':'sword2','sword2':'sword'}
+    return {side.get(k,k):(v if '.' in k else (v[0],-v[1],-v[2])) for k,v in p.items()}
+def sword(name,look):                                     # the assassin: a dagger in each hand
     if not want(name): return
     m=base(name); COAT,RED=WEAR,ACC
     m.joint('body','turntable',(0,0,.62)); m.joint('head','body',(0,0,.62)); m.joint('armR','body',(-.34,0,.48)); m.joint('armL','body',(.34,0,.48)); tails(m)
-    m.joint('legR','turntable',(-.15,0,.62)); m.joint('legL','turntable',(.15,0,.62)); m.joint('sword','armR',(0,-.02,-.46)); m.joint('scarf','body',(0,.2,.56)); m.joint('coat','body',(0,.06,.02))
+    m.joint('legR','turntable',(-.15,0,.62)); m.joint('legL','turntable',(.15,0,.62)); m.joint('sword','armR',(0,-.02,-.46)); m.joint('sword2','armL',(0,-.02,-.46)); m.joint('scarf','body',(0,.2,.56)); m.joint('coat','body',(0,.06,.02))
     P=m.part; head(m,look)
     P('box','body',COAT,(0,0,.26),(.29,.2,.32)); P('box','body',GOLD,(0,-.02,.02),(.3,.21,.05)); P('box','body',TRIM,(0,-.17,.32),(.07,.05,.25))
     for x in(-.17,.17): P('box','coat',COAT,(x,.1,-.22),(.15,.06,.27),(10,0,0))
@@ -63,42 +68,48 @@ def sword(name,look):
     P('box','scarf',RED,(.08,.14,-.12),(.09,.05,.2),(35,0,8)); P('box','scarf',RED,(-.06,.3,-.24),(.08,.045,.22),(55,0,-8))
     for s in('armR','armL'): P('tube',s,COAT,(0,0,-.18),(.115,.115,.2)); P('ball',s,TRIM,(0,0,0),(.15,.15,.14)); P('ball',s,DARK,(0,0,-.44),(.11,.11,.11))
     for s in('legR','legL'): P('tube',s,'#2b2a3d',(0,0,-.24),(.12,.12,.25)); P('box',s,'#7a4a3a',(0,-.05,-.53),(.12,.18,.09))
-    P('box','sword',GOLD,(0,0,-.1),(.16,.05,.04)); P('box','sword','#dfe8f2',(0,0,-.58),(.075,.03,.46)); P('box','sword',GL,(0,-.035,-.56),(.03,.02,.42),glow=True); P('cone','sword','#dfe8f2',(0,0,-1.1),(.08,.035,.09),(180,0,0))
-    m.ready(); rest={'sword':(-62,0,-12)}
-    m.anim('idle',[{**rest,'armR':(8,-10,0),'armL':(6,10,0),'scarf':(0,0,0)},{**rest,'armR':(4,-12,0),'armL':(2,12,0),'body.z':-.035,'scarf':(12,0,0)}])
-    m.anim('run',walk(6,42,30,.09,{'body':lambda a,i:(-14,0,8*a),'sword':(-20,0,0),'armR':lambda a,i:(38+14*a,-18,0),'scarf':lambda a,i:(30+12*a,0,8*a),'coat':(26,0,0),'head':(8,0,0)}))
-    m.anim('atk',[{'armR':(-70,0,-115),'sword':(-10,0,0),'body':(0,0,-32),'armL':(-30,20,0),'legR':(20,0,0),'legL':(-22,0,0)},
-     {'armR':(-86,0,-55),'body':(-6,0,-14),'armL':(20,24,0),'legR':(24,0,0),'legL':(-28,0,0),'scarf':(25,0,20)},
-     {'armR':(-88,0,25),'body':(-14,0,20),'body.y':-.08,'armL':(40,24,0),'legR':(32,0,0),'legL':(-34,0,0),'scarf':(40,0,-20)},
-     {'armR':(-80,0,85),'body':(-12,0,38),'body.y':-.08,'armL':(46,24,0),'legR':(30,0,0),'legL':(-32,0,0),'scarf':(35,0,-30)},
-     {'armR':(-50,0,60),'sword':(-20,0,0),'body':(-4,0,20),'armL':(20,14,0),'legR':(14,0,0),'legL':(-14,0,0)}])
-    m.anim('cast',[{'armR':(-150,0,0),'sword':(-20,0,0),'armL':(-60,20,0),'body':(6,0,0),'body.z':-.08,'legR':(-14,-8,0),'legL':(-14,8,0)},
-     {'armR':(-178,0,0),'sword':(0,0,0),'armL':(-150,24,0),'body':(8,0,0),'body.z':.08,'scarf':(60,0,0),'coat':(40,0,0),'head':(14,0,0)},
-     {'armR':(-60,0,0),'sword':(30,0,0),'armL':(-40,40,0),'body':(-22,0,0),'body.z':-.14,'legR':(-26,-10,0),'legL':(26,10,0),'scarf':(70,0,0),'coat':(50,0,0)}])
-    m.anim('dash',[{'body':(-38,0,0),'armR':(70,-14,0),'armL':(70,14,0),'legR':(50,0,0),'legL':(-40,0,0),'scarf':(70,0,0),'coat':(50,0,0),'head':(26,0,0),'body.z':-.12}])
-    m.anim('down',[{'body':(70,0,20),'body.z':-.42,'armR':(-60,-60,0),'armL':(-50,60,0),'legR':(-84,-14,0),'legL':(-84,14,0),'head':(-10,0,30),'sword':(0,60,0)}])
-    m.anim('atk2',[{'armR':(-70,0,95),'sword':(-10,0,0),'body':(-4,0,34),'armL':(30,20,0),'legL':(24,0,0),'legR':(-22,0,0)},
-     {'armR':(-86,0,55),'body':(-6,0,16),'armL':(10,24,0),'legL':(26,0,0),'legR':(-28,0,0),'scarf':(25,0,-20)},
-     {'armR':(-88,0,-25),'body':(-14,0,-18),'body.y':-.08,'armL':(-30,24,0),'legL':(32,0,0),'legR':(-34,0,0),'scarf':(40,0,20)},
-     {'armR':(-80,0,-90),'body':(-12,0,-34),'body.y':-.08,'armL':(-40,24,0),'legL':(30,0,0),'legR':(-32,0,0),'scarf':(35,0,30)},
-     {'armR':(-50,0,-60),'sword':(-20,0,0),'body':(-4,0,-18),'armL':(-10,14,0),'legL':(14,0,0),'legR':(-14,0,0)}])
-    m.anim('hurt',[{'body':(26,0,-10),'body.z':-.05,'head':(22,0,12),'armR':(-50,-50,0),'armL':(-60,55,0),'sword':(-40,0,0),'legR':(-26,0,0),'legL':(14,0,0),'scarf':(-20,0,0),'coat':(-24,0,0)}])
-    m.anim('win',[{**rest,'armR':(-172,-10,0),'sword':(0,0,0),'armL':(-14,34,0),'body':(4,0,0),'head':(10,0,0),'scarf':(20,0,0)},{**rest,'armR':(-176,-6,0),'sword':(0,0,0),'armL':(-10,38,0),'body':(6,0,0),'body.z':.05,'head':(12,0,0),'scarf':(45,0,10),'coat':(16,0,0)}])
+    for w in('sword','sword2'):
+        P('box',w,GOLD,(0,0,-.07),(.13,.05,.035)); P('box',w,'#dfe8f2',(0,0,-.34),(.08,.03,.25)); P('box',w,GL,(0,-.03,-.33),(.045,.025,.24),glow=True); P('cone',w,'#dfe8f2',(0,0,-.68),(.085,.035,.11),(180,0,0))
+    m.ready(); rest={'sword':(-58,0,-14),'sword2':(-58,0,14)}
+    m.anim('idle',[{**rest,'armR':(4,-22,0),'armL':(4,22,0),'body':(-6,0,0),'scarf':(0,0,0)},{**rest,'armR':(0,-25,0),'armL':(0,25,0),'body':(-6,0,0),'body.z':-.035,'scarf':(12,0,0)}])
+    m.anim('run',walk(6,46,30,.09,{'body':lambda a,i:(-24,0,8*a),'sword':(-24,0,0),'sword2':(-24,0,0),'armR':lambda a,i:(52+12*a,-24,0),'armL':lambda a,i:(52-12*a,24,0),'scarf':lambda a,i:(40+12*a,0,8*a),'coat':(30,0,0),'head':(16,0,0)}))
+    swing=[{'armR':(-70,0,-115),'sword':(-10,0,0),'body':(0,0,-32),'armL':(-40,24,0),'sword2':(-50,0,0),'legR':(20,0,0),'legL':(-22,0,0)},
+     {'armR':(-86,0,-55),'body':(-6,0,-14),'armL':(20,30,0),'sword2':(-30,0,0),'legR':(24,0,0),'legL':(-28,0,0),'scarf':(25,0,20)},
+     {'armR':(-88,0,25),'body':(-14,0,20),'body.y':-.08,'armL':(46,30,0),'sword2':(-20,0,0),'legR':(32,0,0),'legL':(-34,0,0),'scarf':(40,0,-20)},
+     {'armR':(-80,0,85),'body':(-12,0,38),'body.y':-.08,'armL':(52,30,0),'sword2':(-20,0,0),'legR':(30,0,0),'legL':(-32,0,0),'scarf':(35,0,-30)},
+     {'armR':(-50,0,60),'sword':(-20,0,0),'body':(-4,0,20),'armL':(20,20,0),'sword2':(-40,0,0),'legR':(14,0,0),'legL':(-14,0,0)}]
+    m.anim('atk',swing)
+    m.anim('cast',[{'armR':(-74,0,46),'armL':(-74,0,-46),'sword':(-62,0,0),'sword2':(-62,0,0),'body':(-22,0,0),'body.z':-.2,'legR':(-46,-12,0),'legL':(38,12,0),'head':(14,0,0),'scarf':(20,0,0)},
+     {'armR':(-80,0,54),'armL':(-80,0,-54),'sword':(-70,0,0),'sword2':(-70,0,0),'body':(-34,0,0),'body.z':-.28,'legR':(-54,-14,0),'legL':(46,14,0),'head':(24,0,0),'scarf':(60,0,0),'coat':(36,0,0)},
+     {'armR':(-70,0,-80),'armL':(-70,0,80),'sword':(0,0,0),'sword2':(0,0,0),'body':(-18,0,0),'body.z':-.12,'legR':(-26,-12,0),'legL':(28,12,0),'head':(12,0,0),'scarf':(74,0,0),'coat':(52,0,0)}])
+    m.anim('dash',[{'body':(-44,0,0),'armR':(78,-22,0),'armL':(78,22,0),'sword':(0,0,0),'sword2':(0,0,0),'legR':(50,0,0),'legL':(-40,0,0),'scarf':(74,0,0),'coat':(50,0,0),'head':(32,0,0),'body.z':-.14}])
+    m.anim('down',[{'body':(70,0,20),'body.z':-.42,'armR':(-60,-60,0),'armL':(-50,60,0),'legR':(-84,-14,0),'legL':(-84,14,0),'head':(-10,0,30),'sword':(0,60,0),'sword2':(0,-50,0)}])
+    m.anim('atk2',[mirror(p) for p in swing])                 # the second cut comes from the left hand
+    m.anim('hurt',[{'body':(26,0,-10),'body.z':-.05,'head':(22,0,12),'armR':(-50,-50,0),'armL':(-60,55,0),'sword':(-40,0,0),'sword2':(-40,0,0),'legR':(-26,0,0),'legL':(14,0,0),'scarf':(-20,0,0),'coat':(-24,0,0)}])
+    m.anim('win',[{'armR':(-66,0,50),'armL':(-66,0,-50),'sword':(-70,0,0),'sword2':(-70,0,0),'body':(4,0,0),'head':(6,0,0),'scarf':(20,0,0)},{'armR':(-70,0,54),'armL':(-70,0,-54),'sword':(-74,0,0),'sword2':(-74,0,0),'body':(6,0,0),'body.z':.03,'head':(8,0,0),'scarf':(45,0,10),'coat':(16,0,0)}])
+    m.anim('atk3',[{'armR':(-120,0,-60),'armL':(-120,0,60),'sword':(-10,0,0),'sword2':(-10,0,0),'body':(12,0,0),'body.z':.06,'legR':(20,0,0),'legL':(-24,0,0)},      # third hit: both blades cross
+     {'armR':(-100,0,-20),'armL':(-100,0,20),'body':(-8,0,0),'legR':(28,0,0),'legL':(-30,0,0),'scarf':(30,0,0)},
+     {'armR':(-78,0,46),'armL':(-78,0,-46),'body':(-24,0,0),'body.y':-.12,'legR':(38,0,0),'legL':(-40,0,0),'scarf':(56,0,0),'coat':(30,0,0),'head':(10,0,0)},
+     {'armR':(-56,0,70),'armL':(-56,0,-70),'body':(-28,0,0),'body.y':-.12,'body.z':-.08,'legR':(38,0,0),'legL':(-40,0,0),'scarf':(60,0,0),'coat':(34,0,0),'head':(14,0,0)},
+     {'armR':(-30,-10,40),'armL':(-30,10,-40),'sword':(-30,0,0),'sword2':(-30,0,0),'body':(-12,0,0),'legR':(18,0,0),'legL':(-18,0,0),'scarf':(24,0,0)}])
     m.render()
 for i,l in enumerate(('spiky','long','ponytail','hood')): sword(f'sword{i}',l)
 
-# Same animation rows as the sword hunters, so the game can treat all three alike.
+# Same animation rows as the sword hunters, so the game can treat all three alike (only the assassin has atk3, at the end).
 def mage(name,look):
     if not want(name): return
-    m=base(name); P=m.part; ROBE,HAT,ICE,PALE=WEAR,ACC,GL,'#eef6ff'
+    m=base(name); P=m.part; ROBE,HAT,PALE,EMBER=WEAR,ACC,TRIM,'#f0683c'
     m.joint('body','turntable',(0,0,.62)); m.joint('head','body',(0,0,.6)); m.joint('armR','body',(-.31,0,.46)); m.joint('armL','body',(.31,0,.46)); tails(m)
     m.joint('legR','turntable',(-.13,0,.5)); m.joint('legL','turntable',(.13,0,.5)); m.joint('staff','armR',(0,-.03,-.42)); m.joint('cape','body',(0,.17,.5)); m.joint('skirt','body',(0,0,.06)); head(m,look)
+    m.joint('fire','staff',(0,0,.98)); m.joint('palm','armL',(0,-.04,-.5))
     P('box','body',ROBE,(0,0,.27),(.26,.19,.29)); P('box','body',HAT,(0,-.17,.3),(.05,.05,.25)); P('box','body',GOLD,(0,-.01,.05),(.28,.21,.045))
     P('cone','skirt',ROBE,(0,0,-.1),(.43,.39,.42)); P('ring','skirt',PALE,(0,0,-.44),(.38,.34,.28)); P('box','skirt',HAT,(0,-.27,-.2),(.05,.03,.25),(-26,0,0))
-    P('box','cape',HAT,(0,.08,-.32),(.25,.04,.36),(12,0,0)); P('ring','body',HAT,(0,0,.55),(.24,.22,.45)); P('ball','body',ICE,(0,-.24,.52),(.06,.05,.06),glow=True)
+    P('box','cape',HAT,(0,.08,-.32),(.25,.04,.36),(12,0,0)); P('ring','body',HAT,(0,0,.55),(.24,.22,.45)); P('ball','body',GL,(0,-.24,.52),(.06,.05,.06),glow=True)
     for a,x in(('armR',0),('armL',0)): P('cone',a,ROBE,(0,0,-.17),(.15,.15,.26)); P('ring',a,PALE,(0,0,-.35),(.12,.12,.28)); P('ball',a,SKIN,(0,0,-.43),(.085,.085,.085))
     for l in('legR','legL'): P('tube',l,'#2b2a3d',(0,0,-.2),(.09,.09,.2)); P('box',l,HAT,(0,-.05,-.42),(.1,.16,.08))
-    P('tube','staff','#7b5236',(0,0,.16),(.04,.04,.78)); P('ring','staff',GOLD,(0,0,.98),(.15,.15,.2),(90,0,0)); P('cone','staff',ICE,(0,0,1.12),(.11,.11,.2),glow=True); P('cone','staff',ICE,(0,0,.86),(.11,.11,.09),(180,0,0),glow=True)
+    P('tube','staff','#7b5236',(0,0,.16),(.04,.04,.78)); P('ring','staff',GOLD,(0,0,.98),(.15,.15,.2),(90,0,0))
+    for j in('fire','palm'): P('ball',j,GL,(0,0,.02),(.14,.14,.14),glow=True); P('cone',j,EMBER,(0,0,.25),(.125,.125,.21),glow=True)      # a flame: hot below, darker tip
+    m.mats['p5']=m.mats.pop(EMBER); m.glow.add('p5')          # p5 = a darker shade of the player's power colour, see js/looks.js
     m.ready()
     def st(arm,lean,side=-10,z=0): return {'armR':(arm,side,z),'staff':(-arm+lean,0,0)}      # lean: staff tip forward (+) or back (-)
     m.anim('idle',[{**st(-30,10,-26),'armL':(-12,12,0)},{**st(-26,12,-28),'armL':(-16,14,0),'body.z':-.03,'cape':(8,0,0),'hat':(3,0,0)}])
@@ -113,6 +124,12 @@ def mage(name,look):
      {**st(-94,64),'body':(-13,0,-14),'body.y':-.07,'armL':(-74,12,0),'legL':(28,0,0),'legR':(-26,0,0),'cape':(40,0,0),'hat':(8,0,0)},{**st(-90,56),'body':(-10,0,-10),'body.y':-.05,'armL':(-60,14,0),'legL':(24,0,0),'legR':(-22,0,0),'cape':(30,0,0)},{**st(-60,24),'body':(-4,0,-4),'armL':(-24,14,0),'legL':(10,0,0),'legR':(-10,0,0)}])
     m.anim('hurt',[{**st(-40,-40,-40),'body':(26,0,-10),'body.z':-.05,'head':(20,0,12),'hat':(16,0,0),'armL':(-60,55,0),'legR':(-26,0,0),'legL':(14,0,0),'cape':(-14,0,0)}])
     m.anim('win',[{**st(-168,0,-8),'armL':(-14,34,0),'body':(4,0,0),'head':(10,0,0),'cape':(14,0,0)},{**st(-172,0,-4),'armL':(-150,30,0),'body':(6,0,0),'body.z':.06,'head':(12,0,0),'cape':(34,0,0),'hat':(6,0,0),'legL':(24,0,0)}])
+    lit={f for a in('atk','cast','atk2') for f in range(m.anims[a][0],sum(m.anims[a]))}
+    for f in range(1,m.f):                                    # flames always burn upwards and flicker; the one in the palm only shows while attacking
+        m.sc.frame_set(f); k=1-f%2
+        for j in('fire','palm'):
+            o=m.j[j]; o.rotation_euler=(o.parent.matrix_world.to_3x3().inverted()@Euler((R(-10+20*k),R(16-32*k),0)).to_matrix()).to_euler(); o.scale=(1,1,.85+.35*k) if j=='fire' or f in lit else (.001,)*3
+            o.keyframe_insert('rotation_euler',frame=f); o.keyframe_insert('scale',frame=f)
     m.render()
 for i,l in enumerate(('witch','twin','hood','circlet')): mage(f'mage{i}',l)
 

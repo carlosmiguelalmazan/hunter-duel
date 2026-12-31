@@ -59,42 +59,15 @@ def bolt(i):
     r=np.hypot(X,Y); a=np.arctan2(Y,X); return paint(np.clip(1.25-r/(9+1.6*np.sin(a*5+i*1.6)),0,1),LILA)
 sheet('fx_bolt',[[bolt(i) for i in range(4)]])
 
-# ---------- MAGE ----------
-ICE=MINT
+# ---------- SHARED ----------
 def spin(d):
     a=np.pi/4*d; u=np.array([np.sin(a),np.cos(a)*.78]); u/=np.hypot(*u); return X*u[0]+Y*u[1],X*-u[1]+Y*u[0]
-def shard(d,i):                 # pointed icicle with a cold trail
-    f,s=spin(d); w=np.where(f>4,(20-f)*.42,(f+15)*.36); v=np.where((f>-15)&(f<20)&(np.abs(s)<w),1.05-np.abs(s)/(w+.1)*.75,0)
-    tail=np.where((f<-8)&(f>-30-i*3)&(np.abs(s)<5)&(NOISE>.62)&(np.sin(f*.9+i*2)>0),.5,0); return paint(np.maximum(v,tail),ICE)
-sheet('fx_ice',[[shard(d,i) for i in range(3)] for d in range(8)])
-def flake(r,a,R,w,turn):        # six-armed snowflake as a brightness map
-    b=np.abs((a+turn+np.pi/6)%(np.pi/3)-np.pi/6); x=r*np.cos(b); y=r*np.sin(b); v=np.where((y<w)&(x<R),1-y/w*.4,0)
-    for q in(.45,.72): e=np.abs((x-R*q)*.5-(y)*.87); v=np.maximum(v,np.where((e<w*.8)&(y<R*.26)&(x>=R*q-1),.8,0))
-    return v
-def orb(i):
-    r=np.hypot(X,Y); a=np.arctan2(Y,X); v=np.where(r<17,np.clip(.72-np.abs(r-13)/9*.4,.2,1),0); v=np.maximum(v,flake(r,a,12,2.4,i*np.pi/18))
-    return paint(np.maximum(v,np.where((np.abs(r-22)<1.6)&(np.sin(a*4+i*1.2)>.55),.6,0)),ICE)
-sheet('fx_orb',[[orb(i) for i in range(6)]])
-def comet(i):                   # falls to the lower left
-    x,y=X+16,Y-16; r=np.hypot(x,y); a=np.arctan2(y,x); f=(x-y)/2**.5; s=(x+y)/2**.5
-    v=np.where(r<13+1.5*np.sin(a*5+i),1.1-r/22,0); w=12*(1-f/58); t=np.where((f>0)&(f<58)&(np.abs(s)<w),(1-f/62)*(.95-np.abs(s)/(w+.1)*.55),0); t=np.where((np.sin(f*.55-i*2.1+s*.4)>.72)&(f>14),0,t)
-    return paint(np.maximum(v,t),ICE)
-sheet('fx_comet',[[comet(i) for i in range(3)]])
-def spikes(i):                  # ice bursting out of the ground
-    g=[.45,.9,1,1,.92,.75,.5,.25][i]; v=np.zeros((N,N))
-    for k,(x,h,w,l) in enumerate(((-26,20,5,-.35),(26,20,5,.35),(-14,32,6,-.18),(15,30,6,.2),(0,42,8,0),(-6,18,6,-.1),(8,17,6,.12))):
-        q=(30+(k>4)*5-Y)/(h*g); c=X-x-l*(30-Y); e=np.where((q>0)&(q<1)&(np.abs(c)<w*(1-q)),np.where(c<0,.95,.55)-.1*q,0); v=np.where(e>0,e,v)
-    r=np.hypot(X,(Y-30)/.4); v=np.maximum(v,np.clip(1-np.abs(r-12-i*5)/5,0,1)*(1-i/7)*.8); return paint(np.where(NOISE<max(0,i-4)*.22,0,v),ICE)
-sheet('fx_spikes',[[spikes(i) for i in range(8)]])
 def blink(i):
     p=i/6; w=15*(1-p)**1.4; v=np.where((np.abs(X)<w)&(np.abs(Y+6)<30),(1-np.abs(X)/(w+.1))*.9,0)
     for k in range(12):
         x=(rng4[k,0]-.5)*(24+30*p); y=26-rng4[k,1]*58-p*14; z=3.6*(1-p)+.6; v=np.maximum(v,np.where(np.abs(X-x)+np.abs(Y-y)<z,1,0))
-    return paint(v,ICE)
+    return paint(v,MINT)
 rng4=np.random.default_rng(11).random((12,2)); sheet('fx_blink',[[blink(i) for i in range(7)]])
-def crystal(i):                 # snowflake on the floor when the blizzard starts
-    p=(i+1)/9; r=np.hypot(X,Y/.7); a=np.arctan2(Y/.7,X); v=flake(r,a,46*min(1,p*1.7)**.6,3.4,p*.5); return paint(np.where(NOISE<max(0,p-.55)*2,0,v),ICE)
-sheet('fx_flake',[[crystal(i) for i in range(9)]])
 
 # ---------- STUN (every hunter) ----------
 def shock(i):                   # burst of short lightning around a bright core
@@ -102,15 +75,6 @@ def shock(i):                   # burst of short lightning around a bright core
     v=np.where((np.abs(np.sin((a+z)*3))<np.clip(6*(1-p*.5)/(r+1),0,1))&(r<R)&(r>R*(.15+p*.6)),1.05-p*.35,0); v=np.maximum(v,np.clip(1.25-r/(15*(1-p)+.1),0,1))
     return paint(np.maximum(v,np.clip(1-np.abs(r-R)/3.2,0,1)*(.8-p*.45)),GOLD)
 sheet('fx_stun',[[shock(i) for i in range(7)]])
-def freeze(i):                  # the mage's version: a spinning snowflake that flies
-    r=np.hypot(X,Y); a=np.arctan2(Y,X); return paint(np.maximum(flake(r,a,20,3,i*np.pi/12),np.where((np.abs(r-24)<1.5)&(np.sin(a*3-i*1.6)>.3),.6,0)),ICE)
-sheet('fx_freeze',[[freeze(i) for i in range(4)]])
-def block(i):                   # ice around a frozen rival; last frames shatter
-    v=np.zeros((N,N)); p=max(0,i-1)/4
-    for k,(x,y,w,h) in enumerate(((0,-2,15,30),(-12,10,9,19),(12,9,9,20),(-4,20,12,11),(8,20,11,11))):
-        c=X-x*(1+p*1.6); e=np.abs(c)/w+np.maximum(0,np.abs(Y-y+p*p*-10)-h*.55)/(h*.5); u=np.where(e<1,np.where(e>.82,.95,.42 if k%2 else .34),0); u=np.where((e<.8)&(np.abs(c+Y*.35+4)<1.6),.85,u); v=np.maximum(v,u)
-    o=paint(np.where(NOISE<p*1.1,0,v),ICE); o[...,3]=np.where(o[...,3]>0,np.where(v>.7,235,120),0); return o
-sheet('fx_block',[[block(i) for i in range(5)]])
 
 # ---------- ARCHER ----------
 def arrow(d,i):
@@ -217,3 +181,62 @@ def warp(i):                    # body-high swirl that winds up, flashes and sca
     o=paint(v,SKY); gold=np.where((r<R)&(np.cos(tw*2-.75)>.86),.8,0); o=over(o,paint(gold,GOLD)); core=[6,8,11,15,18,13,7][i]; o=over(o,paint(star4(0,0,core*1.5,0,.6)*1.1,GOLD if i>2 else SKY)); o=over(o,paint(np.clip(1-np.abs(r-[24,26,27,27,28,29,30][i])/(2.4*(1-p)+.9),0,1)*(.95-p*.5),SKY))
     d=[star4(np.cos(k*.524+i*.5)*(8+16*p)*(.6+.6*c)*.9,np.sin(k*.524+i*.5)*(12+14*p)*(.6+.5*b),3.6-2*p,0,.7) for k,(q,b,c) in enumerate(rng11)]; return over(o,paint(np.max(d,0),GOLD))
 sheet('fx_warp',[[warp(i) for i in range(7)]])
+
+# ---------- MAGE (fire; last in the file because it needs the soft-noise helpers above) ----------
+def lick(f,s,H,w,ph=0,bend=2.5,full=.75):   # one tongue of flame: f runs from its round foot to its tip, s across it
+    k=f/H; u=np.clip(k,0,1); e=np.abs(s-np.sin(u*4.2-ph)*bend*u)/(w*(1-u)**full*np.clip(f/w/1.3,0,1)**.5+.01); return np.where((k>=0)&(k<1)&(e<1),1.04-u*.52-e**1.6*.82,0)
+def most(*v): return np.max(np.broadcast_arrays(*v),0)
+def burn(v,p): return v if p<=0 else np.where(PUFFY<p,0,np.minimum(v,.2+(PUFFY-p)*7))   # eats holes with a dark rim
+def firebolt(d,i):
+    f,s=spin(d); q=i*2*np.pi/3; r=np.hypot(f-8,s); v=np.where(r<9,1.14-(r/9)**2*.92,0); a=np.pi/4*d; b=18+i*5
+    return paint(most(v,lick(13-f,s,41-i%2*3,8,q,4),lick(11-f,s-5,28+4*np.sin(q),4.6,q+2,3),lick(11-f,s+5,28-4*np.sin(q),4.6,q+4,3),dots([(-np.sin(a)*b+(i-1)*5,-np.cos(a)*b+(i-1)*4,1)],.5)),MINT)
+sheet('fx_fire',[[firebolt(d,i) for i in range(3)] for d in range(8)])
+def fireball(i):                # like ember(), with a swirling heart and more tongues
+    q=i*np.pi/2; y=Y-4; r=np.hypot(X,y); a=np.arctan2(y,X); v=np.where(r<10.4,1.12-(r/10.4)**2*.92,0); T=most(*[lick(8-Y,X-x,h+3*np.sin(q+ph),w,q+ph,3) for x,h,w,ph in((-6.5,21,4.4,0),(-1,31,6.6,1.9),(6,24,4.8,4))])
+    v=most(v,T); v=np.where((r<8.6)&(r>3.6)&(np.cos(a*2+r*.45-i*np.pi/2)>.55),np.minimum(v,.73),v)
+    return paint(most(v,dots([((b-.5)*22,-10-((i/4+c)%1)*20,.6+a*.8) for a,b,c in rng6[:4]],.55)),MINT)
+sheet('fx_ball',[[fireball(i) for i in range(4)]])
+def lance(i):                   # falls to the lower left, its point at (-22,22)
+    f=((X+22)-(Y-22))/2**.5; s=(X+Y)/2**.5; q=i*2*np.pi/3; h=np.clip(np.minimum(f*.46,(30-f)*.8),0,9)
+    o=paint(most(*[lick(f-a,s-b,n+3*np.sin(q+ph),w,q+ph,4) for a,b,n,w,ph in((15,-8,34,5,0),(15,8,34,5,2.5),(27,-6,42,5,4),(27,6,44,5,1),(20,0,62,6.5,3))])*.8,MINT)
+    o=over(o,paint(np.where((f>20)&(f<79)&(np.abs(s)<2.8),np.where(np.abs(s)<1.6,.98-f*.004,.25),0),MINT))
+    return over(o,paint(np.where((f>0)&(f<30)&(np.abs(s)<h),np.where(np.abs(s)>h-1.7,.25,np.where(np.abs(s)<1.6,1,.75-(s>0)*.25)),0),MINT))
+sheet('fx_lance',[[lance(i) for i in range(3)]])
+def pillar(i):                  # its foot stands at Y=30
+    H=[22,58,72,73,71,64,56,46][i]; up=[0,0,0,0,1,6,14,22][i]; W=[1,1.05,1.1,1.05,1,.85,.7,.55][i]; h=32-up-Y; q=i*1.5
+    v=most(*[lick(h,X-x*W,H*g+(2*np.sin(q+ph) if i else 0),w*W,q+ph,b,n) for x,g,w,ph,b,n in((0,.98,14,0,5,.55),(-10,.84,8,2,4,.55),(10,.76,8,4,4,.55),(-18,.54,6.5,1,3,.6),(18,.46,6.5,3,3,.6),(-25,.24,4.5,5,2,.7),(26,.27,4.5,0,2,.7))])
+    base=ring(0,[20,31,34,34,32,28,22,15][i],30,.36)*[1.3,1,.9,.85,.75,.6,.45,.35][i]; v=most(burn(v,[0,0,0,0,.2,.33,.44,.52][i]),np.where(Y>21,base,0))
+    return paint(most(v,dots([((a-.5)*56+np.sin(i+k)*2,28-(10+((i/8+b)%1)*58),.8+c*1.1) for k,(a,b,c) in enumerate(rng6)],.72 if i<6 else .5) if i else 0),MINT)
+sheet('fx_pillar',[[pillar(i) for i in range(8)]])
+def cage(i):                    # the flying stun: three flames chase each other round a small core
+    r=np.hypot(X,Y); a=np.arctan2(Y,X); third=2*np.pi/3; v=np.clip(1-np.abs(r-19)/2.4,0,1)*.5
+    for g,o,w in((0,0,6.4),(.2,4,4)):   # each flame and the smaller tongue that peels off it
+        t=((a-(i/4-g)*third)%third)/third; e=np.abs(r-19-(1-t)**1.6*(7+o))/(w*t**.7*np.clip((1-t)*7,0,1)**.5+.01); v=most(v,np.where(e<1,.32+.7*t-e**2*.62,0))
+    return paint(most(v,np.where(r<7+i%2,1.1-(r/7.5)**2*.85,0)),MINT)
+sheet('fx_cage',[[cage(i) for i in range(4)]])
+def cell(i):                    # cage of fire over a held rival (feet at Y=20), open in the middle; frames 3-6 fall apart
+    p=max(0,i-2)/4; q=i*2*np.pi/3; v=np.zeros((N,N))
+    for y,R in((19,24),(-6,22)):   # the far side of each ring is left out where the body hides it
+        R+=p*13; y-=p*6; v=most(v,np.where((Y>y)|(np.abs(X)>16),ring(R,4.6,y,.34)*.95,0))
+        v=most(v,np.clip(1-np.abs(Y-y-np.sqrt(np.maximum(R*R-X*X,0))*.34)/3.2,0,1)*(np.abs(X)<R)*.98)
+        for k in range(12):
+            A=(k+i/3)*np.pi/6; x,z=np.cos(A)*R,np.sin(A)*R*.34
+            if z>0 or abs(x)>17: v=most(v,lick(y+z+3-Y,X-x,(12+3*np.sin(q+k*2))*(1-p*.4),3.8,q+k,1.5))
+    for k,(x,b,h) in enumerate(((-23,20,50),(-14,27,34),(14,27,34),(23,20,50))): v=most(v,lick(b-p*14-Y,X-x*(1+p*.55),h*(1-p*.4)+2*np.sin(q+k*2),3.7,q+k*1.6,2.5,.5))
+    v=burn(v*(1-p*.4),[0,0,0,.26,.37,.46,.55][i]); o=paint(most(v,dots([((a-.5)*62,20-b*46-p*14,.7+c) for a,b,c in rng6],.5) if i>2 else v),MINT); o[...,3]=np.where(o[...,3]>0,int(255-120*p),0); return o
+sheet('fx_cell',[[cell(i) for i in range(7)]])
+def step(i):                    # dash: a body-high burst that thins into rising embers
+    p=i/6; H=[46,62,60,54,45,35,26][i]; W=[1.15,1.15,1.1,1,.88,.74,.6][i]; h=25-p*20-Y; q=i*1.7
+    v=burn(most(*[lick(h-z,X-x*(1+p*.5),H*g,w*W,q+ph,4,.65) for x,z,g,w,ph in((0,0,1,10,0),(-9,2,.76,7,2),(9,2,.82,7,4),(-17,6,.45,4.5,1),(17,6,.5,4.5,3))]),[0,0,0,.24,.35,.45,.54][i])
+    return paint(most(v,dots([((a-.5)*(36+22*p),24-b*50-p*18,1+c*1.4-p*.4) for a,b,c in rng7],.72 if i<4 else .5) if i else v),MINT)
+sheet('fx_step',[[step(i) for i in range(7)]])
+def scorch(i):                  # burning patch, flat on the floor
+    p=i/7; r=np.hypot(X,Y/.62); a=np.arctan2(Y/.62,X); R=[18,29,33,33,33,32,31,29][i]; edge=R+1.1*np.sin(a*5+2)+.9*np.sin(a*9); gone=[0,0,0,0,.25,.38,.47,.55][i]
+    heat=.26+np.clip(1-r/edge,0,1)*.55*(1-p)+(PUFFY-.5)*.5*(1-p); o=paint(burn(np.where(r<edge,np.maximum(heat,.2),0),gone),MINT); o[...,3]=np.where(o[...,3]>0,int(200-70*p),0)
+    crack=np.abs(np.sin(a*2.5+.8*np.sin(r*.25)))*r<2.2-r*.03; v=np.where(crack&(r<edge-2)&(PUFFY>gone),[1,1,.95,.8,.7,.62,.5,.4][i]-r*.006,0)
+    if i<3: v=most(v,ring(R,[7,5.5,4][i])*[1.3,1.1,.85][i],1.3-r/[20,14,7][i])
+    z=[0,.6,1,1,.88,.68,.45,0][i]
+    if z:
+        for k in range(12): A=k*np.pi/6+.2; m=27 if k%2 else 24; v=most(v,lick(np.sin(A)*m*.62+3-Y,X-np.cos(A)*m,([13,20][k%2]+4*np.sin(i*2+k*2.3))*z,5.6*z**.6,i*1.7+k,2.5))
+    return over(o,paint(most(v,dots([((b-.5)*56,(c-.5)*26-(4+22*((i/8+d)%1)),.7+d*.8) for b,c,d in rng6],.68-p*.2) if i else v),MINT))
+sheet('fx_scorch',[[scorch(i) for i in range(8)]])

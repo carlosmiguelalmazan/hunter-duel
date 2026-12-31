@@ -37,6 +37,7 @@ The copy on claude.ai works differently: there, everybody must be signed in and 
 | `js/dungeon.js` | Dungeons: rooms and waves, monsters, bosses, warnings on the floor, reviving |
 | `js/maps.js` | The shape and look of every room and arena |
 | `js/game.js` | Fighting, drawing, menu and controls |
+| `js/feel.js` | Damage numbers, hit counter, and the close-up and darkness of a full-power skill. Pictures only, it never changes the fight |
 | `js/looks.js` | Paints the characters in the chosen colours, and the Edit look window |
 | `js/art.js` | The character and skill pictures the game repaints; made by `blender/pack_art.py`, do not edit by hand |
 | `js/p2p.js` | Connects up to four browsers by link or code, without accounts |
@@ -47,7 +48,8 @@ The copy on claude.ai works differently: there, everybody must be signed in and 
 | `blender/build_models.py` | Builds the models and sprites: `pip install bpy pillow`, then `python build_models.py` (Python 3.13), or `python build_models.py mage0` for one model |
 | `blender/build_foes.py`, `blender/build_props.py` | The same for monsters and bosses, and for things standing in the rooms. `kit3d.py` holds the parts they share |
 | `blender/build_effects.py` | Builds the skill effects: `pip install numpy pillow` |
-| `blender/pack_art.py` | Run this after either script above, or after changing a character or skill picture by hand |
+| `blender/build_faces.py` | Draws the close-up faces for full-power skills: `pip install pillow` |
+| `blender/pack_art.py` | Run this after any of the scripts above, or after changing a character or skill picture by hand |
 
 `build_models.py` overwrites the `.blend` files. If you edit a model in Blender, save it under another name.
 
@@ -63,16 +65,25 @@ The copy on claude.ai works differently: there, everybody must be signed in and 
 P or Esc pauses. Online it offers to leave instead, and the fight keeps going.
 
 ## Characters
-| | Swordsman | Mage | Archer |
+| | Assassin | Mage | Archer |
 |---|---|---|---|
-| Attack | Three-hit slash, up close | Three ice bolts | Three quick arrows, the third hits harder |
-| Skill 1 | Blade Wave | Frost Orb: follows the rival and slows them | Triple Shot: three arrows in a fan |
-| Skill 2 | Quake around you | Ice Comet: falls where the rival stands | Snare Trap: waits on the floor, hurts and slows; two at a time |
-| Full power | Raise Shadows | Blizzard: comets keep falling on the rival | Dragon Arrow: one huge arrow that flies through pillars |
-| Stun | Stun Strike, up close | Freeze, a short-range shot | Shock Arrow, a short-range shot |
-| Dash | Dash | Blink: vanish and reappear further on | Leap Shot: jump and shoot an arrow |
+| Attack | Right dagger, left dagger, then both at once, up close | Three bolts of fire, the third is bigger | Three quick arrows, the third hits harder |
+| Skill 1 | Blade Wave | Flame Volley: five fireballs wait around the mage, then chase the rival and slow them | Triple Shot: three arrows in a fan |
+| Skill 2 | Quake around you | Falling Lance: a burning spear falls where the rival stands | Snare Trap: waits on the floor, hurts and slows; two at a time |
+| Full power | Thousand Cuts: vanish, appear behind the enemy, and every cut bursts at once | Burning World: a ring of fire closes in around the enemy, then everything burns | Dragonfall: a circle follows the enemy while arrows rain down, then a dragon arrow falls |
+| Stun | Stun Strike, up close | Fire Cage, a short-range shot | Shock Arrow, a short-range shot |
+| Dash | Dash | Ember Step: vanish and reappear further on | Leap Shot: jump and shoot an arrow |
 
 A stun holds the rival for 2 seconds and has a 4-second cooldown. The mage and the archer walk a little slower. The numbers are in `MOVES`, `MAGE` and `ARCHER` in `js/data.js`.
+
+## Numbers and hits
+White is normal damage, gold is a critical or heavy hit, red is damage you take, green is healing. Critical hits (15%, 1.5 times the damage) only happen against dungeon monsters, so luck never decides a duel. The counter on the left adds up your hits and ends after 2 seconds without one. After a full-power skill, TOTAL shows the damage it did.
+
+A full-power close-up holds the fight still for about a second. In an online party the fight goes on, and only you see your own close-up. Change these numbers in `RULES` in `js/data.js`. The faces are drawn by `blender/build_faces.py`, one for each character and hair style.
+
+All three full-power skills work the same way (`web()` in `js/game.js`): an area with small hits, then one big hit at the end. A rival can dash out of it. Their numbers are the `raise` lines in `js/data.js`.
+
+Every full-power skill also says a line to the enemy. The lines are in `TALK` in `js/data.js`, five for each character; `{foe}` becomes the enemy's name. In an online party only you see your own.
 
 ## Edit look
 Press **Edit look** beside the characters to change hair, skin, outfit, scarf or hat, and the colour of the powers, or start from a ready-made look such as Ash, Vesper, Cinder or Sol. Looks change nothing in the fight. They are saved in your browser, and your friend sees them online. If both players choose the same power colour, the second player gets another one, so you can tell the skills apart.
